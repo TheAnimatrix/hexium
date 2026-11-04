@@ -494,9 +494,14 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(!rt.state.settings.labs.prompt_rewrite);
     tap_lab(&mut rt, "lab-prompt-rewrite");
     assert!(rt.state.settings.labs.prompt_rewrite);
-    assert!(!rt.state.settings.labs.skip_short_rewrites);
-    tap_lab(&mut rt, "lab-skip-short-rewrites");
-    assert!(rt.state.settings.labs.skip_short_rewrites);
+    // Hexium: hidden without OpenCode.
+    if crate::app_paths::OPENCODE {
+        assert!(!rt.state.settings.labs.skip_short_rewrites);
+        tap_lab(&mut rt, "lab-skip-short-rewrites");
+        assert!(rt.state.settings.labs.skip_short_rewrites);
+    } else {
+        assert!(rt.find("lab-skip-short-rewrites").is_none());
+    }
     assert!(rt.find("lab-share-shortcut").is_none(), "Windows only");
     assert!(!rt.state.settings.labs.mouse_shortcuts);
     tap_lab(&mut rt, "lab-mouse-shortcuts");
@@ -573,6 +578,17 @@ fn summaries_are_one_choice_with_opencode_s_model_under_it() {
         "On this Mac has no model"
     );
     tap(&mut rt, "meeting-summaries-control-trigger");
+    // Hexium: no OpenCode, so the menu ends at On this Mac (item 1 is the
+    // separator) and no model ever shows.
+    if !crate::app_paths::OPENCODE {
+        assert!(rt.find("meeting-summaries-menu-item2").is_some());
+        assert!(rt.find("meeting-summaries-menu-item3").is_none());
+        tap(&mut rt, "meeting-summaries-menu-item0");
+        assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Off);
+        settle(&mut rt);
+        assert!(rt.find("meeting-summary-model").is_none());
+        return;
+    }
     tap(&mut rt, "meeting-summaries-menu-item3");
     assert_eq!(
         rt.state.settings.meetings.summaries,
@@ -723,6 +739,11 @@ fn summaries_are_a_switch_off_a_mac() {
             MeetingSummaries::Off,
             "{scene}"
         );
+        // Hexium: no OpenCode, so off a Mac there's nothing to switch on.
+        if !crate::app_paths::OPENCODE {
+            assert!(rt.find("meeting-summaries").is_none(), "{scene}");
+            continue;
+        }
         tap(&mut rt, "meeting-summaries");
         assert_eq!(
             rt.state.settings.meetings.summaries,
@@ -2752,6 +2773,12 @@ fn labs_lists_every_toggle_off_by_default() {
             settings.labs.second_dictation_shortcut,
         ),
     ] {
+        // Hexium: Rewrite reads nearby text feeds OpenCode's rewrite, so
+        // it's hidden without it.
+        if !crate::app_paths::OPENCODE && row == "lab-cursor-context" {
+            assert!(rt.find(row).is_none(), "Labs shows {row}");
+            continue;
+        }
         assert!(rt.find(row).is_some(), "Labs lacks {row}");
         assert!(!on, "{row} is on");
     }
@@ -2761,8 +2788,11 @@ fn labs_lists_every_toggle_off_by_default() {
     assert!(rt.state.settings.labs.live_text);
     tap_lab(&mut rt, "lab-vocabulary-files");
     assert!(rt.state.settings.labs.vocabulary_files);
-    tap_lab(&mut rt, "lab-cursor-context");
-    assert!(rt.state.settings.labs.cursor_context);
+    // Hexium: hidden without OpenCode (above).
+    if crate::app_paths::OPENCODE {
+        tap_lab(&mut rt, "lab-cursor-context");
+        assert!(rt.state.settings.labs.cursor_context);
+    }
 
     // Windows lists Terminal paste in Labs, not General. Labs is tall enough
     // that its last row needs the macOS half's height to be on screen.
@@ -2877,6 +2907,10 @@ fn a_labs_link_sets_the_stores_tab_chip_and_search() {
 
 #[test]
 fn voice_prompt_shows_its_phrase_on_its_card_while_on() {
+    // Hexium: Voice prompt is OpenCode's, so its card is hidden.
+    if !crate::app_paths::OPENCODE {
+        return;
+    }
     use crate::labs::Feature;
     let mut rt = runtime("mac-labs", true, (980.0, 4000.0));
     rt.update(|ui, _| ui.lab_store.group = Some(Feature::VoicePrompt.group()));

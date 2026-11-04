@@ -826,7 +826,6 @@ pub(super) fn fixture(ui: &mut Ui, filled: bool) {
         let mut entries = Vec::new();
         for (term, sounds_like) in [
             ("Claude", "clawed"),
-            ("OpenCode", "open code"),
             ("Hex", ""),
             ("Rune", ""),
             ("cappuccino", "capuchin, cap a chino"),

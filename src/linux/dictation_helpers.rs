@@ -320,7 +320,7 @@ pub(super) fn enter_finishing(
             crate::linux::context::begin_capture(
                 !flavour.raw()
                     && (crate::dictation::modes::uses_page(&settings.dictation_processing)
-                        || settings.labs.voice_prompt),
+                        || (crate::app_paths::OPENCODE && settings.labs.voice_prompt)),
             )
         } else {
             Default::default()
