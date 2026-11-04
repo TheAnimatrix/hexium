@@ -54,20 +54,20 @@ strip = true
 # (branch hex/vocabulary-sublinear-contextual).
 # Drop this once a transcribe.cpp release carries them.
 [patch.crates-io]
-transcribe-cpp = { git = "https://github.com/anomalyco/transcribe.cpp", rev = "762cd9f9df42975a91a2690012fa12c3f34d2528" }
-transcribe-cpp-sys = { git = "https://github.com/anomalyco/transcribe.cpp", rev = "762cd9f9df42975a91a2690012fa12c3f34d2528" }
+transcribe-cpp = { git = "https://github.com/TheAnimatrix/transcribe.cpp", rev = "15f2e5459d1185a326671ad74a47e7ab31e56270" }
+transcribe-cpp-sys = { git = "https://github.com/TheAnimatrix/transcribe.cpp", rev = "15f2e5459d1185a326671ad74a47e7ab31e56270" }
 # The crates Rune patches in its own workspace (Rune's README, "Depending on
 # Rune"): a dependency's `[patch]` never reaches the workspace that depends on
 # it, and without these Hex builds against stock winit, sctk-adwaita,
 # parley_engine, wgpu-hal, accesskit_windows and accesskit_macos. Patch winit
 # and sctk-adwaita together: Rune's winit calls the vendored frame's
 # `AdwaitaFrame::content_corner_radius`. Bump the rev with the rune pin above.
-winit = { git = "https://github.com/anomalyco/rune.git", rev = "9d4b4636f1f7e6d172053a0b6469a334c0bfc227" }
-sctk-adwaita = { git = "https://github.com/anomalyco/rune.git", rev = "9d4b4636f1f7e6d172053a0b6469a334c0bfc227" }
-parley_engine = { git = "https://github.com/anomalyco/rune.git", rev = "9d4b4636f1f7e6d172053a0b6469a334c0bfc227" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune.git", rev = "9d4b4636f1f7e6d172053a0b6469a334c0bfc227" }
-accesskit_windows = { git = "https://github.com/anomalyco/rune.git", rev = "9d4b4636f1f7e6d172053a0b6469a334c0bfc227" }
-accesskit_macos = { git = "https://github.com/anomalyco/rune.git", rev = "9d4b4636f1f7e6d172053a0b6469a334c0bfc227" }
+winit = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+sctk-adwaita = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+parley_engine = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+wgpu-hal = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+accesskit_windows = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+accesskit_macos = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
 
 [dependencies]
 clap = { version = "4.6.7", features = ["derive"] }
@@ -245,3 +245,23 @@ unwrap_used = "allow"
 
 [lints]
 workspace = true
+
+# hexium-forks begin (hexium/sync.sh writes this block from hexium/forks)
+[patch."https://github.com/anomalyco/rune.git"]
+procwatch = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-core = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-edit = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-gpu = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-highlights = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-image = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-kit = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-media = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-motion = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-spell = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-staging = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-taffy = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-text = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-theme-opencode = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+rune-tiny-skia-path = { git = "https://github.com/TheAnimatrix/rune", rev = "f69996d3bdd8f841864482351fdbbd44d252d90f" }
+# hexium-forks end
