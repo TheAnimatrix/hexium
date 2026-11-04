@@ -71,9 +71,6 @@ Setup.exe (signed after compile)
 
 ## Configuration
 
-The workflow uses OpenCode's names. In anomalyco/hex, these are `release`
-environment secrets:
-
 - `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`: the Entra app
   or managed identity that GitHub OIDC signs in as.
 - `AZURE_TRUSTED_SIGNING_ENDPOINT`: the regional endpoint, for example

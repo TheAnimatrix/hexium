@@ -79,7 +79,6 @@ hex
 │   ├── start|stop|cancel|replay|status  record a capture, end or discard it, save the last 15 s, or report
 │   ├── list [--limit N]           the newest captures in the captures folder
 │   ├── show <capture>             one capture's words, files, and where it went
-│   ├── send <capture> [--to <session>] [--always]  send it to an OpenCode session
 │   ├── route <capture> [--ask-jev]  what routing sees and decides; sends nothing
 │   └── inspect|zoom|frames|skill  Labs: read a capture for a coding agent (off by default)
 ├── screenshot [--pick]           Labs (macOS): shoot the display under the pointer and print the PNG's path; --pick opens the ⌘⇧4 picker
@@ -100,20 +99,6 @@ stream start as they do after a held shortcut. A `stop` replies `done` only
 when the clip went to transcription; a clip with no audio yet (the microphone
 was still opening) or a silent one is dropped with `discarded`, and nothing
 shows as transcribing.
-
-`dictation stop --print` stops the recording at once, exactly as `stop`
-does, so a following `start` isn't blocked; only this command then waits, up
-to 60 s, for the transcript and writes it to stdout instead of pasting it. The
-text gets the same processing as a paste (global replacements, the mode's
-corrections, OpenCode rewriting, and transformations). History keeps it as
-`printed`, and Paste Last skips it. No speech (nothing recorded yet, a silent
-clip, or an empty transcript) exits 4 with code `no-speech` and prints
-nothing; with nothing recording it refuses with `not-recording`. A failure,
-or the 60 s timeout prints nothing, exits 1, and never
-falls back to pasting. `--print` with `toggle` or `cancel` is a usage error
-(exit 2). The command is the same on Linux and Windows, where `hex dictation`
-and `hex paste-last` reach the listener's own queue as its shortcut would;
-Linux's `hex typed-text` does too.
 
 `dictation start --print` (macOS) records a dictation that belongs to the
 command instead of the person's focused app: the command blocks and answers only when the recording ends,
@@ -306,21 +291,6 @@ of `done`, `failed`, or `cancelled`, and for a written bundle `words`, `gaps`,
 had to stop keeping its audio, a streamed capture past its 8 h disk guard or a
 failed audio write). A start or replay while two captures
 are still writing is refused with `busy`. Every action is idempotent.
-
-`<capture>` is a bundle name (`<id>.hexannotation` or `<id>.scrawl`, the extension
-optional), a path, or `latest` (newest readable completed package, not a paste receipt).
-`show` reads [both formats](hex-annotation.md) in place. `send` on legacy originals
-is refused rather than modifying them. `list`, `show`, and `route` read the captures
-folder without needing the listener; `send` needs Annotate on and a listening
-Hex. `send` with `--to` takes a session ID; for the newest capture it also
-takes a name its route lists, and it acts as the capsule's pick, so the
-capsule's Undo follows it. Without `--to` it goes where the capture's route
-(its rule, or its first guess) or its last send says. `--always`, for the
-newest capture only, also saves a rule sending its site or app there, as the
-capsule's ⇧⏎ does. Its reply says what became of it (`Sent to …`,
-`Queued for …` when OpenCode didn't answer, which Hex retries). `route` is
-what routing sees and decides (`--explain` is accepted); `--ask-jev` asks Jev
-again, one network call. An unknown capture is refused with `not-found`.
 
 `inspect`, `zoom`, `frames`, and `skill` are Labs › Agent tools for captures
 (`labs.annotate_agent_tools`, off by default; `hex labs on
@@ -560,8 +530,6 @@ Replies are tagged by `status`:
 {"version": 6, "status": "models", "models": [{"id": "parakeet_v3", "name": "…",
   "languages": ["en", "…"], "size": "…", "installed": true, "selected": true,
   "streams": true, "vocabulary": "bias", "supports_recognition_hints": false}]}
-{"version": 6, "status": "vocabulary", "entries": [{"term": "OpenCode",
-  "sounds_like": ["open code"]}, {"term": "Rune"}]}
 {"version": 6, "status": "scrawl-capture", "changed": true, "state": "idle",
   "bundle": "…/captures/1792933491953.scrawl", "elapsed_ms": null,
   "finishing": ["…/captures/1792933491953.scrawl"], "last": null}
@@ -797,18 +765,6 @@ support this lab.
   another channel than the build's offers that channel's current release
   ("Switch to Stable 2.3.1" in the window); Hex installs it only once you
   confirm there. Versions are never compared.
-- Annotate exposes `capture.*` keys:
-  `capture.enabled`, `capture.hotkey` (default `option+shift+s`),
-  `capture.replay_hotkey` (reopen the last capture's capsule),
-  `capture.transcriber`, `capture.folder`, `capture.media_days`,
-  `capture.bundle_days`, `capture.routing`,
-  `capture.routing.agent_host` (`hex settings set capture.routing.agent_host <ssh-host>`
-  when OpenCode runs on another computer over SSH; `HEX_AGENT_HOST` overrides
-  at runtime), `capture.routing.agent_opencode` (`HEX_AGENT_OPENCODE`), and
-  `capture.show_overlays_in_recordings` (default off; on lets screen
-  recordings, Hex's captures included, show its overlays). Capture shortcuts
-  require a non-modifier key and must not collide with active dictation or
-  Paste Last bindings.
 - `meetings.retention` is `day`, `week`, `month`, `forever`, or `none` (the
   default: meetings recorded since the default began are kept 7 days, and
   older ones stay until you choose). Hex moves meetings that ended longer
@@ -830,41 +786,12 @@ lower the default output, Windows lowers other apps' audio sessions.
 `recording_duck_volume` sets the fraction of the original output volume (0–1,
 default 0.2), applied on the next intentional capture when ducking is selected.
 
-Writable keys: `release_microphone_while_idle`,
-`sound_effects`, `sound_effect_volume`, `sound_theme`, `microphone`,
-`avoid_bluetooth_microphone`, `recording_audio_behavior`, `recording_duck_volume`, `double_tap_lock`, `double_tap_only`,
-`shortcut_mode`, `dictation_hotkey`, `paste_last_hotkey`, `raw_dictation_hotkey`,
-`second_dictation_hotkey`, `model_switch_hotkey`, `model_switch_other`,
-`labs.model_switch_shortcut`, `extra_dictation_hotkeys`, `labs.second_dictation_shortcut`,
-`labs.more_dictation_shortcuts`, `labs.standalone_special_keys`, `labs.app_model_switching`, `show_dock_icon`, `vocabulary_boost`,
-`labs.keep_microphone_open`, `labs.keep_microphone_open_seconds`,
-`labs.hud_height`, `labs.hud_bottom_gap`,
-`dictation_processing.default_mode`, `dictation_processing.modes`,
-`history_retention`, `meetings.enabled`,
-`meetings.output_folder`, `meetings.summaries`, `meetings.opencode_model`,
-`meetings.show_recording_indicator`, `meetings.recording_indicator_corner`,
-`meetings.retention`, `meetings.audio_retention`, `meetings.default_policy`, `meetings.providers`, `meetings.calendar.excluded_calendars`,
-`meetings.calendar.remind`, `meetings.calendar.lead_minutes`,
-`experimental.hex_microphone`, `experimental.hex_microphone_mode`,
-`experimental.hex_microphone_comfort_noise`,
-`experimental.hex_microphone_strength`, `enable_on_launch`,
-`paste_with_shift`, `ui_language`, `indicator_position`, `updates.channel`.
-
 `transcription.recognition_hints` is deprecated: recognition hints merged into
 the vocabulary. `get` returns the vocabulary's terms,
 comma-separated, and `set` (or `apply`) adds the comma-separated names to it;
 `list` leaves the key out. Model listings keep `supports_recognition_hints`
 (true where the model reads the vocabulary as its prompt) beside the newer
 `vocabulary`: `prompt`, `bias`, or `none`.
-
-`meetings.summaries` chooses who titles and summarizes meetings: `off`, `mac`
-(Apple Intelligence; nothing leaves this Mac, and nothing falls back to
-OpenCode), or `opencode` (sends the transcript to `meetings.opencode_model`,
-or OpenCode's own default model when that is `none`, never another provider).
-Off a Mac it is `off` or `opencode`. The retired
-`meetings.summarize_with_apple_intelligence` and
-`meetings.summarize_with_opencode` are refused with the `meetings.summaries`
-command to use instead.
 
 `meetings.default_policy` is the answer a call gets when its app or website
 has none of its own in `meetings.providers`: `ask` (Ask each time, the
