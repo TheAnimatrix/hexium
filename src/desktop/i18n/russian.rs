@@ -1494,4 +1494,5 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Suggested", "Предложенные"),
     ("Recent", "Недавние"),
     ("Search sessions…", "Искать сессии…"),
+    ("27 Indian languages, with English mixed in as you speak it", "27 индийских языков, с английским вперемешку, как вы говорите"),
 ];

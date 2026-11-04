@@ -253,6 +253,17 @@ Hex does not ship the weights.
 
 License: https://www.apache.org/licenses/LICENSE-2.0
 
+## Indic-Transcribe-Flex
+
+Bodhan AI / AI4Bharat's Indic-Transcribe-Flex, a Canary 1B v2 fine-tune,
+converted to GGUF and quantized for Hexium. The Indic Open Model License.
+Built with Indic-Transcribe-Flex from Bodhan AI / AI4Bharat. Hexium downloads
+`indic-transcribe-flex-Q8_0.gguf` from
+https://huggingface.co/TheAnimatrix/indic-transcribe-flex-gguf/tree/a8a7200a683d54b29a894499f2110ced870906bb
+and does not ship the weights.
+
+License: https://huggingface.co/TheAnimatrix/indic-transcribe-flex-gguf/blob/a8a7200a683d54b29a894499f2110ced870906bb/indic-open-license.md
+
 ## Underdog Bark 3.0 Pro and Clean
 
 Conway Research's Underdog Bark 3.0 Pro and Clean

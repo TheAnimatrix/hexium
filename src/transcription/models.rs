@@ -50,6 +50,7 @@ pub enum TranscriptionModelId {
     NbWhisperMedium,
     KbWhisperMedium,
     GraniteSpeech5,
+    IndicTranscribeFlex,
     AppleSpeech,
     Custom(CustomModelId),
 }
@@ -91,6 +92,7 @@ impl TranscriptionModelId {
             Self::NbWhisperMedium => "nb_whisper_medium",
             Self::KbWhisperMedium => "kb_whisper_medium",
             Self::GraniteSpeech5 => "granite_speech_5",
+            Self::IndicTranscribeFlex => "indic_transcribe_flex",
             Self::AppleSpeech => "apple_speech",
             Self::Custom(id) => id.as_str(),
         }
@@ -134,6 +136,7 @@ impl FromStr for TranscriptionModelId {
             "nb_whisper_medium" => Ok(Self::NbWhisperMedium),
             "kb_whisper_medium" => Ok(Self::KbWhisperMedium),
             "granite_speech_5" => Ok(Self::GraniteSpeech5),
+            "indic_transcribe_flex" => Ok(Self::IndicTranscribeFlex),
             "apple_speech" => Ok(Self::AppleSpeech),
             _ => CustomModelId::parse(value)
                 .map(Self::Custom)
@@ -246,8 +249,9 @@ pub fn all_models() -> Vec<ModelRef> {
 pub(crate) fn choices_for_runtime(language: &str) -> Vec<ModelChoice> {
     use Recommendation::{Fastest, MostAccurate, Recommended, Vocabulary};
     use TranscriptionModelId::{
-        CohereTranscribe, GigaAmV3, IvritWhisperLargeV3Turbo, KbWhisperMedium, NbWhisperMedium,
-        ParakeetUnifiedEnglish, ParakeetV3, Qwen3Asr06B, Qwen3Asr17B, WhisperLargeV3Turbo,
+        CohereTranscribe, GigaAmV3, IndicTranscribeFlex, IvritWhisperLargeV3Turbo, KbWhisperMedium,
+        NbWhisperMedium, ParakeetUnifiedEnglish, ParakeetV3, Qwen3Asr06B, Qwen3Asr17B,
+        WhisperLargeV3Turbo,
     };
     let choices: &[(TranscriptionModelId, Recommendation)] = match language {
         AUTO_LANGUAGE => &[(WhisperLargeV3Turbo, Recommended), (Qwen3Asr06B, Fastest)],
@@ -276,6 +280,18 @@ pub(crate) fn choices_for_runtime(language: &str) -> Vec<ModelChoice> {
             (CohereTranscribe, MostAccurate),
         ],
         "tr" | "ms" | "fil" | "fa" | "mk" => &[(WhisperLargeV3Turbo, Recommended)],
+        // Hexium: Indic-Transcribe-Flex handles each language mixed with
+        // English (Voice of India: Hindi 4.1, Telugu 13.1 against Gemini 3
+        // Pro's 9.3 and 24.6).
+        "hi" => &[
+            (IndicTranscribeFlex, Recommended),
+            (Qwen3Asr06B, Fastest),
+            (WhisperLargeV3Turbo, Vocabulary),
+        ],
+        "te" | "ta" | "kn" | "ml" | "mr" | "gu" | "pa" | "ur" | "bn" => &[
+            (IndicTranscribeFlex, Recommended),
+            (WhisperLargeV3Turbo, Vocabulary),
+        ],
         // FLEURS Hebrew test: 18.45% WER against stock Whisper's 29.69%.
         "he" => &[
             (IvritWhisperLargeV3Turbo, Recommended),
@@ -1674,9 +1690,11 @@ mod tests {
             ]
         );
         assert_eq!(routing("mt"), [(ParakeetV3, Recommended)]);
-        for language in ["hi", "th", "id", "zh"] {
+        for language in ["th", "id", "zh"] {
             assert_eq!(routing(language)[0], (Qwen3Asr06B, Recommended));
         }
+        // Hexium: Hindi goes to Indic-Transcribe-Flex, Qwen stays the fast pick.
+        assert_eq!(routing("hi")[1], (Qwen3Asr06B, Fastest));
         assert_eq!(routing("de")[0], (ParakeetV3, Recommended));
     }
 
@@ -1835,14 +1853,14 @@ mod tests {
     }
 
     #[test]
-    fn bangla_is_transcribed_by_whisper_with_its_language_hint() {
+    fn bangla_is_transcribed_by_indic_transcribe_flex_with_its_language_hint() {
         let selection = recommended_selection("bn");
-        assert_eq!(selection.model, TranscriptionModelId::WhisperLargeV3Turbo);
+        assert_eq!(selection.model, TranscriptionModelId::IndicTranscribeFlex);
         assert_eq!(selection.language, "bn");
         let model = validate(&selection).unwrap();
         assert_eq!(model.runtime_language_hint("bn"), Some("bn"));
         let choices = choices_for_runtime("bn");
-        assert_eq!(choices.len(), 1);
+        assert_eq!(choices.len(), 2);
         assert_eq!(choices[0].recommendation, Recommendation::Recommended);
         assert!(
             validate(&TranscriptionSelection {
