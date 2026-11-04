@@ -392,6 +392,7 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Loading model", "Modell betöltése"),
     ("Model could not be installed.", "A modellt nem sikerült telepíteni."),
     ("Recommended", "Ajánlott"),
+    ("27 Indian languages, with English mixed in as you speak it", "27 indiai nyelv, beszéd közben bekevert angollal"),
     ("Settings", "Beállítások"),
     ("General", "Általános"),
     ("Voice Filter", "Hangszűrő"),

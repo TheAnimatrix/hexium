@@ -12,9 +12,10 @@ use std::sync::Arc;
 
 use super::artifacts::{
     COHERE_ARTIFACT, COHERE_LANGUAGES, FLUID_SPEECH_PRO_ARTIFACT, GIGAAM_V3_E2E_RNNT_ARTIFACT,
-    GRANITE_SPEECH_5_ARTIFACT, GRANITE_SPEECH_5_LANGUAGES, IVRIT_WHISPER_ARTIFACT,
-    KB_WHISPER_MEDIUM_ARTIFACT, NB_WHISPER_MEDIUM_ARTIFACT, NEMOTRON_3_5_ASR_ARTIFACT,
-    NEMOTRON_3_5_LANGUAGES, NEMOTRON_3_5_LOCALES, ORUKEET_ARTIFACT, PARAKEET_ULTRA_ARTIFACT,
+    GRANITE_SPEECH_5_ARTIFACT, GRANITE_SPEECH_5_LANGUAGES, INDIC_TRANSCRIBE_FLEX_ARTIFACT,
+    INDIC_TRANSCRIBE_LANGUAGES, IVRIT_WHISPER_ARTIFACT, KB_WHISPER_MEDIUM_ARTIFACT,
+    NB_WHISPER_MEDIUM_ARTIFACT, NEMOTRON_3_5_ASR_ARTIFACT, NEMOTRON_3_5_LANGUAGES,
+    NEMOTRON_3_5_LOCALES, ORUKEET_ARTIFACT, PARAKEET_ULTRA_ARTIFACT,
     PARAKEET_UNIFIED_ENGLISH_ARTIFACT, PARAKEET_V2_ARTIFACT, PARAKEET_V3_ARTIFACT,
     PARAKEET_V3_LANGUAGES, QWEN_ARTIFACT, QWEN_LANGUAGES, QWENCLEO_ARTIFACT, SENSEVOICE_ARTIFACT,
     UNDERDOG_BARK_3_CLEAN_ARTIFACT, UNDERDOG_BARK_3_PRO_ARTIFACT, WHISPER_ARTIFACT,
@@ -388,6 +389,20 @@ pub const MODELS: &[ModelDefinition] = &[
         streams: false,
         runtime: gguf(&QWENCLEO_ARTIFACT),
         languages: languages(&["ar"]),
+        accepts_language_hint: true,
+        supports_language_detection: false,
+    },
+    ModelDefinition {
+        id: TranscriptionModelId::IndicTranscribeFlex,
+        name: text("Indic-Transcribe-Flex"),
+        // A 20 s Telugu-English clip in 0.75 s on an M4 (Metal, Q8_0).
+        realtime: "~26x",
+        // Bodhan AI's Voice of India average across 15 languages; not
+        // measured in Hexium.
+        word_error_rate: Some(11.3),
+        streams: false,
+        runtime: gguf(&INDIC_TRANSCRIBE_FLEX_ARTIFACT),
+        languages: languages(INDIC_TRANSCRIBE_LANGUAGES),
         accepts_language_hint: true,
         supports_language_detection: false,
     },
