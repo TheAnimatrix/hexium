@@ -1451,6 +1451,7 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("If a shortcut is made only of Ctrl, Alt, Shift, or the Windows key, with no letter or number key, pressing another key or clicking after the first second no longer ends the dictation; let go to finish", "Ha egy billentyűparancs csak Ctrl, Alt, Shift vagy a Windows billentyűkből áll, betű vagy szám nélkül, akkor az első másodperc után egy másik billentyű megnyomása vagy egy kattintás már nem fejezi be a diktálást; engedje el a befejezéshez"),
     ("Modes editor", "Módok szerkesztője"),
     ("Edit each mode's apps, corrections and OpenCode rewrite in a Modes pane", "Szerkessze minden mód alkalmazásait, javításait és OpenCode-átfogalmazását a Módok panelen"),
+    ("Edit each mode's apps and corrections in a Modes pane", "Szerkessze minden mód alkalmazásait és javításait a Módok panelen"),
     ("Transcribe dropped audio", "Behúzott hang átírása"),
     ("Transcribe a file", "Fájl átírása"),
     ("Transcribe a file…", "Fájl átírása…"),

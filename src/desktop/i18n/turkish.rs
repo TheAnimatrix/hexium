@@ -1451,6 +1451,7 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("If a shortcut is made only of Ctrl, Alt, Shift, or the Windows key, with no letter or number key, pressing another key or clicking after the first second no longer ends the dictation; let go to finish", "Kısayol harf veya rakam tuşu içermeyip yalnızca Ctrl, Alt, Shift veya Windows tuşundan oluşuyorsa, ilk saniyeden sonra başka bir tuşa basmak veya tıklamak dikteyi artık bitirmez; bitirmek için bırakın"),
     ("Modes editor", "Mod düzenleyici"),
     ("Edit each mode's apps, corrections and OpenCode rewrite in a Modes pane", "Her modun uygulamalarını, düzeltmelerini ve OpenCode ile yeniden yazmasını bir Modlar bölmesinde düzenleyin"),
+    ("Edit each mode's apps and corrections in a Modes pane", "Her modun uygulamalarını ve düzeltmelerini bir Modlar bölmesinde düzenleyin"),
     ("Transcribe dropped audio", "Bırakılan sesi yazıya dök"),
     ("Transcribe a file", "Dosyayı yazıya dök"),
     ("Transcribe a file…", "Dosyayı yazıya dök…"),

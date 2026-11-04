@@ -123,6 +123,8 @@ fn every_choice_key_matches_its_enum_serde_names() {
                 let all: Vec<_> = MeetingSummaries::ALL
                     .into_iter()
                     .filter(|s| cfg!(target_os = "macos") || *s != MeetingSummaries::Mac)
+                    // Hexium: no OpenCode summaries without OpenCode.
+                    .filter(|s| crate::app_paths::OPENCODE || *s != MeetingSummaries::OpenCode)
                     .collect();
                 serde_names(&all)
             }
