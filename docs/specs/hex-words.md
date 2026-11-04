@@ -49,7 +49,6 @@ is frozen once this page merges: a change that a version 1 reader would misread 
   "version": 1,
   "madeBy": {"app": "Hex for Mac", "version": "3.1.0"},
   "vocabulary": [
-    {"term": "OpenCode", "soundsLike": ["open code", "open coat"]},
     {"term": "Rune"}
   ],
   "replacements": [
@@ -111,20 +110,6 @@ on every platform.
    - direction embeddings and overrides U+202A–U+202E, and isolates U+2066–U+2069;
    - word joiner and invisible operators U+2060–U+2064, byte order mark U+FEFF, interlinear
      annotation marks U+FFF9–U+FFFB.
-
-   The zero-width non-joiner U+200C and joiner U+200D are allowed. Persian and the Indic scripts
-   spell with them, and emoji such as 👩‍💻 are joined by them.
-5. **Counting characters:** Unicode code points (Rust `chars().count()`, Swift
-   `unicodeScalars.count`, Kotlin `codePointCount`), never UTF-16 units or graphemes.
-6. **Counting words:** the number of pieces between single spaces after step 2.
-7. **A letter or digit** is a code point in Unicode general category L (letters) or N (numbers).
-   A term, spelling or heard phrase with none is skipped as `noLetters`, and so is one that
-   is empty after cleaning.
-8. **The key** two strings are compared by: the cleaned text, lowercased with the full,
-   locale-independent Unicode mapping (`İ` → `i̇`), and then with every final sigma `ς`
-   (U+03C2) replaced by `σ` (U+03C3). Platforms disagree on final sigma, and this step makes them
-   agree. "OpenCode", "opencode" and "OPENCODE" share a key. "Open  Code" and "open code" share a
-   key. "open code" and "OpenCode" don't.
 
 ## Reading, step by step
 

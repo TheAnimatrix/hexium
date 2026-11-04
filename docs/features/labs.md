@@ -67,9 +67,6 @@ example, `KeyboardModelSwitching` checks input-source support and
      use `SwitchBank`.
 3. **Managed policy locks (`src/policy.rs`, `Feature::lock`):**
    - `Lock::Labs` locks every Labs feature off.
-   - Feature-specific locks also apply: `VoicePrompt` ->
-     `Lock::OpenCodeProcessing`, every `Group::Meetings` feature ->
-     `Lock::Meetings`, and every `Group::Annotate` feature -> `Lock::Annotate`.
    - Locked features read off and refuse CLI and UI changes.
 4. **Toggle side effects & refusals (`src/labs/feature.rs`, `src/labs/cli.rs`):**
    - Turning off shortcut-expanding labs repairs saved shortcuts that rely on

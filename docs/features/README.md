@@ -26,7 +26,6 @@ Hex                                    // macOS, Windows, Linux
 | Map | Scope |
 |---|---|
 | [dictation.md](dictation.md) | Hold/toggle/hands-free dictation, HUD, paste, modes, continuation, tones, cleanup |
-| [capture.md](capture.md) | Annotate screen/window/area/iPhone capture, `.hexannotation`, OpenCode routing |
 | [meetings.md](meetings.md) | Call detection, dual-track recording, rolling transcription, chapters/notes, retention |
 | [labs.md](labs.md) | Labs gating contract, `Everyone` vs `Dev`, switch bank, CLI, web catalog, lifecycle |
 | [own-models.md](own-models.md) | Adding custom GGUF models and discovering Hugging Face cache models |
@@ -73,8 +72,6 @@ Hex                                    // macOS, Windows, Linux
   - TypeScript SDK (`@kitlangton/hex`) and local transcription service:
     [sdk/typescript/README.md](../../sdk/typescript/README.md),
     [specs/local-transcription-service.md](../specs/local-transcription-service.md).
-  - OpenCode loopback service discovery (including Windows WSL):
-    [opencode-compatibility.md](../opencode-compatibility.md).
 
 ## Wire Specs & Reference Docs
 
