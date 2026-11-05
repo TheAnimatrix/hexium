@@ -264,6 +264,17 @@ and does not ship the weights.
 
 License: https://huggingface.co/TheAnimatrix/indic-transcribe-flex-gguf/blob/a8a7200a683d54b29a894499f2110ced870906bb/indic-open-license.md
 
+## VoxLingua107 ECAPA-TDNN language identifier
+
+SpeechBrain's VoxLingua107 ECAPA-TDNN language identifier
+(`speechbrain/lang-id-voxlingua107-ecapa`), converted to GGUF and quantized by
+handy-computer. The Apache License 2.0. Hexium downloads
+`lang-id-voxlingua107-ecapa-Q8_0.gguf`, for Indic-Transcribe-Flex on Auto, from
+https://huggingface.co/handy-computer/lang-id-voxlingua107-ecapa-gguf/tree/e59f0f3847e77723b7d58447ef9456fa0c7e9436
+and does not ship the weights.
+
+License: https://www.apache.org/licenses/LICENSE-2.0
+
 ## Underdog Bark 3.0 Pro and Clean
 
 Conway Research's Underdog Bark 3.0 Pro and Clean

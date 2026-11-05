@@ -1208,6 +1208,13 @@ impl Parakeet {
         let architecture = model.arch();
         let name = format!("transcribe-cpp-{}-{variant}", device.kind);
         let definition = selection.map(validate).transpose()?;
+        // Hexium: on Auto, Indic-Transcribe-Flex is told the language each run
+        // identifies (`OfflineGgufSession::identify_language_among`).
+        let identify = selection
+            .zip(definition.as_ref())
+            .and_then(|(selection, definition)| {
+                definition.identified_languages(&selection.language)
+            });
         tracing::info!(
             backend = device.kind,
             device = device.description,
@@ -1247,7 +1254,8 @@ impl Parakeet {
             }
             options.language = runtime_language;
         }
-        let session = OfflineGgufSession::new(model)?;
+        let mut session = OfflineGgufSession::new(model)?;
+        session.identify_language_among(identify);
         let weights_bytes = std::fs::metadata(model_path).map_or(0, |meta| meta.len() as usize);
         Ok(Self {
             session,

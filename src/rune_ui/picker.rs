@@ -435,7 +435,7 @@ pub(super) fn choose(ui: &mut Ui, model: &ModelDefinition) {
     ui.picker.clear_deletion();
     ui.found.error = None;
     let wanted = language(ui).to_owned();
-    let chosen_language = model.language_for(&wanted).to_owned();
+    let chosen_language = model.switch_language(&wanted).to_owned();
     let current = &ui.settings.transcription;
     // A file that is here but not checked is not active yet: choosing it
     // sends it through the model preparation, which verifies and adopts it.
@@ -446,10 +446,13 @@ pub(super) fn choose(ui: &mut Ui, model: &ModelDefinition) {
         close(ui);
         return;
     }
-    ui.picker.fallback = (chosen_language != wanted).then_some(LanguageFallback {
-        model: model.id,
-        from: wanted,
-    });
+    // Hexium: a switch to Auto from a language the model supports says
+    // nothing (switch_language).
+    ui.picker.fallback = (chosen_language != wanted && !model.supports_language(&wanted))
+        .then_some(LanguageFallback {
+            model: model.id,
+            from: wanted,
+        });
     ui.picker.language = Some(chosen_language.clone());
     ui.send(Request::ChooseModel {
         model: model.id,
