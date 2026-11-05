@@ -170,6 +170,33 @@ impl ModelDefinition {
         }
     }
 
+    /// Hexium: whether Auto identifies the spoken language first and tells
+    /// the model (`crate::transcription::language_id`), for a model that
+    /// cannot find it itself.
+    pub fn identifies_language(&self) -> bool {
+        self.id == TranscriptionModelId::IndicTranscribeFlex
+    }
+
+    /// The language a switch to this model from one on `language` picks:
+    /// [`Self::language_for`], except that English becomes Auto on a model
+    /// Auto identifies for (Hexium): told English, Indic-Transcribe-Flex
+    /// writes Telugu or Hindi in English letters, while Auto keeps English
+    /// as English.
+    pub fn switch_language<'a>(&self, language: &'a str) -> &'a str {
+        if language == "en" && self.identifies_language() {
+            AUTO_LANGUAGE
+        } else {
+            self.language_for(language)
+        }
+    }
+
+    /// Hexium: the languages a run on `language` identifies the spoken one
+    /// among, or `None` when the model is told the language or finds it.
+    pub fn identified_languages(&self, language: &str) -> Option<&'static [&'static str]> {
+        (language == AUTO_LANGUAGE && self.identifies_language())
+            .then_some(INDIC_TRANSCRIBE_LANGUAGES)
+    }
+
     pub fn runtime_language_hint<'a>(&self, language: &'a str) -> Option<&'a str> {
         (language != AUTO_LANGUAGE && self.accepts_language_hint)
             .then(|| self.runtime_language(language))
@@ -404,7 +431,8 @@ pub const MODELS: &[ModelDefinition] = &[
         runtime: gguf(&INDIC_TRANSCRIBE_FLEX_ARTIFACT),
         languages: languages(INDIC_TRANSCRIBE_LANGUAGES),
         accepts_language_hint: true,
-        supports_language_detection: false,
+        // Hexium: Auto identifies the language first (identifies_language).
+        supports_language_detection: true,
     },
     ModelDefinition {
         id: TranscriptionModelId::IvritWhisperLargeV3Turbo,
