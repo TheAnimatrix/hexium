@@ -391,6 +391,15 @@ pub(crate) fn deliver_with_flags(
         },
     };
 
+    // Hexium: Labs › Learn from your fixes watches the field an ordinary
+    // paste went into (not a copy, and not one YOLO mode sent).
+    if matches!(plan, Some(InsertPlan::Paste { send: false, .. }))
+        && !inserted.copied
+        && !inserted.sent
+    {
+        crate::dictation::fix_learning::pasted(&input.text);
+    }
+
     let recorded = history
         .and_then(|history| record_history(history, input.target, inserted.sent, &mut input));
 

@@ -8,6 +8,8 @@ impl Feature {
     /// The card's title.
     pub const fn title(self) -> &'static str {
         match self {
+            Self::LearnFixes => "Learn from your fixes",
+            Self::QuoteScreen => "Quote what's on screen",
             Self::VoiceFilter => "Voice Filter",
             Self::LiveText => "Live text",
             Self::FasterLiveText => "Faster live text",
@@ -123,6 +125,12 @@ impl Feature {
     /// The card's one line, under its title.
     pub const fn summary(self) -> &'static str {
         match self {
+            Self::LearnFixes => {
+                "Correct a misheard word once and Hexium spells it your way from then on"
+            }
+            Self::QuoteScreen => {
+                "Say a heading or label from the open window and it's quoted as written"
+            }
             Self::VoiceFilter => "A Hex Microphone other apps can pick, with live voice filters",
             Self::LiveText => {
                 "Show your words next to the small recording indicator (Dictation HUD) as you speak, before the text is pasted"

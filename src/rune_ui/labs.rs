@@ -723,7 +723,9 @@ fn rows(ui: &Ui) -> Vec<Row> {
     if caps.os == super::platform::Os::Macos {
         rows.push(row(Feature::VocabularyMenu, None));
     }
-
+    // Hexium: both read the open app through each OS's accessibility interface.
+    rows.push(row(Feature::LearnFixes, Some(&BOOK)));
+    rows.push(row(Feature::QuoteScreen, None));
     if caps.keyboard_model_switching {
         rows.push(row(Feature::KeyboardModelSwitching, Some(&KEYBOARD)));
     }
@@ -1079,6 +1081,8 @@ fn row_key(lab: Lab) -> &'static str {
         Lab::Annotate => return "lab-annotate",
     };
     match feature {
+        Feature::LearnFixes => "lab-learn-fixes",
+        Feature::QuoteScreen => "lab-quote-screen",
         Feature::VoiceFilter => "lab-voice-filter",
         Feature::LiveText => "lab-live-text",
         Feature::FasterLiveText => "lab-faster-live-text",

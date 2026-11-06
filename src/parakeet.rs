@@ -474,6 +474,8 @@ impl DictationWorker {
         let transcript = engine
             .finish_with_chunks(stream, pause_chunks, samples, offline)
             .map_err(|_| "dictation worker is unavailable")?;
+        // Hexium: the window is read while the model transcribes.
+        crate::dictation::screen_text::prefetch();
         let ticket = OutputTicket::new(
             job_id.0,
             TicketKind::Dictation { job_id, target },

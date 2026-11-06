@@ -317,6 +317,10 @@ pub(super) fn enter_finishing(
         flavour,
         by_shortcut,
         context: if capture.would_transcribe(released_at) {
+            // Hexium: the window is read alongside the context.
+            if !flavour.raw() {
+                crate::dictation::screen_text::prefetch();
+            }
             crate::linux::context::begin_capture(
                 !flavour.raw()
                     && (crate::dictation::modes::uses_page(&settings.dictation_processing)
