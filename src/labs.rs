@@ -442,6 +442,9 @@ pub fn log_launch() {
         copy_dictation_audio = copy_dictation_audio(),
         hold_through_keys = hold_through_keys(),
         confirm_long_cancels = confirm_long_cancels(),
+        // Hexium's labs.
+        learn_fixes = learn_fixes(),
+        quote_screen = quote_screen(),
         "labs"
     );
 }
