@@ -72,6 +72,8 @@ struct DictationLabs {
     /// Labs › Paste short dictations fast: a mode's word cutoff
     /// applies.
     skip_short_rewrites: bool,
+    // Hexium: Labs › Remove repeated words.
+    repeated_words: bool,
 }
 
 impl DictationLabs {
@@ -84,6 +86,7 @@ impl DictationLabs {
             clean_up_what_i_say: crate::app_settings::clean_up_what_i_say(),
             dictation_style: crate::labs::dictation_style(),
             skip_short_rewrites: crate::labs::skip_short_rewrites(),
+            repeated_words: crate::labs::repeated_words(),
         }
     }
 }
@@ -1258,8 +1261,12 @@ fn prepare_transcript(
     };
     // Only English dictations drop fillers: "er" and "um" are ordinary words
     // in other languages, and "auto" says nothing about the language.
-    crate::dictation::filler_words::strip_if(transcript, language, labs.filler_words)
-        .unwrap_or_else(|| transcript.to_owned())
+    let unfilled =
+        crate::dictation::filler_words::strip_if(transcript, language, labs.filler_words)
+            .unwrap_or_else(|| transcript.to_owned());
+    // Hexium: after fillers, so "about to, um, about to" is one repeat.
+    crate::dictation::repeated_words::remove_if(&unfilled, language, labs.repeated_words)
+        .unwrap_or(unfilled)
 }
 
 fn prompt(
@@ -2038,6 +2045,7 @@ mod tests {
             clean_up_what_i_say: false,
             dictation_style: None,
             skip_short_rewrites: false,
+            repeated_words: true,
         };
         let speech = "um first new line done comma thanks";
         let dictated = prepare_transcript(speech, "en", Source::Dictation, labs);
