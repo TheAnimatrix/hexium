@@ -184,6 +184,8 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Say \"comma\", \"colon\", \"hashtag\", \"underscore\", or \"slash\" to insert the symbol joined to its words", "Simgeyi kelimelerine bitişik eklemek için “comma”, “colon”, “hashtag”, “underscore” veya “slash” deyin"),
     ("Remove filler words", "Dolgu kelimelerini kaldır"),
     ("Remove filler words such as um and uh from dictations, without an AI model", "Diktelerden um ve uh gibi dolgu kelimelerini yapay zekâ modeli olmadan kaldırır"),
+    ("Remove repeated words", "Tekrarlanan kelimeleri kaldır"),
+    ("Write a word or phrase you repeated, such as \"about to about to\", once, without an AI model", "“about to about to” gibi tekrarladığınız bir kelimeyi veya ifadeyi yapay zekâ modeli olmadan bir kez yazar"),
     ("Clean up with Apple Intelligence", "Apple Intelligence ile temizle"),
     ("Neutral voice", "Nötr ses"),
     ("Rewrites on this Mac instead of any other rewrite.", "Diğer yeniden yazmalar yerine bu Mac'te yeniden yazar."),
