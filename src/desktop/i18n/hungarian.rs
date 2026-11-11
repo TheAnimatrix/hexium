@@ -431,6 +431,8 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Correct a misheard word once and Hexium spells it your way from then on", "Javítson ki egyszer egy félrehallott szót, és a Hexium onnantól az Ön írásmódjával írja"),
     ("Quote what's on screen", "A képernyőn lévő szöveg idézése"),
     ("Say a heading or label from the open window and it's quoted as written", "Mondjon ki egy címsort vagy feliratot a nyitott ablakból, és úgy kerül idézőjelbe, ahogy írva van"),
+    ("Added to Vocabulary", "Hozzáadva a szókincshez"),
+    ("{term} instead of {heard}", "{term}, nem {heard}"),
     ("Names and terms", "Nevek és kifejezések"),
     ("Names and words Hex should spell right. Phrases match only when said in full.", "Nevek és szavak, amelyeket a Hexnek helyesen kell írnia. A kifejezések csak teljes egészükben kimondva egyeznek."),
     ("Spell as", "Írásmód"),

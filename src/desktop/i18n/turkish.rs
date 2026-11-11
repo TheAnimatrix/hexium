@@ -431,6 +431,8 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Correct a misheard word once and Hexium spells it your way from then on", "Yanlış duyulan bir kelimeyi bir kez düzeltin, Hexium bundan sonra onu sizin yazdığınız gibi yazar"),
     ("Quote what's on screen", "Ekrandakini alıntıla"),
     ("Say a heading or label from the open window and it's quoted as written", "Açık penceredeki bir başlığı veya etiketi söyleyin, yazıldığı gibi alıntılanır"),
+    ("Added to Vocabulary", "Kelime listesine eklendi"),
+    ("{term} instead of {heard}", "{heard} yerine {term}"),
     ("Names and terms", "Adlar ve terimler"),
     ("Names and words Hex should spell right. Phrases match only when said in full.", "Hex'in doğru yazması gereken adlar ve kelimeler. İfadeler yalnızca tamamı söylendiğinde eşleşir."),
     ("Spell as", "Yazılışı"),
