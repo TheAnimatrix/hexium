@@ -36,11 +36,12 @@ const DIGITS: usize = 16;
 const MAX_NAME_CHARS: usize = 64;
 
 /// The model families Hex's runtime handles, with the names people know.
-const ARCHITECTURES: [(&str, &str); 7] = [
+const ARCHITECTURES: [(&str, &str); 8] = [
     ("parakeet", "Parakeet"),
     ("whisper", "Whisper"),
     ("qwen3_asr", "Qwen3-ASR"),
     ("cohere_asr", "Cohere Transcribe"),
+    ("cohere_v2", "Cohere Transcribe 2"),
     ("sensevoice", "SenseVoice"),
     ("gigaam", "GigaAM"),
     ("canary", "Canary"),
@@ -475,7 +476,7 @@ pub enum FallbackReason {
     Missing,
     /// The import's file is not the one imported.
     Changed,
-    /// Parakeet Ultra, or an import with K-quant weights, with its Labs
+    /// Parakeet Ultra, Cohere Transcribe 2, or an import with K-quant weights, with its Labs
     /// toggle off.
     LabsOff,
 }
@@ -498,10 +499,10 @@ fn fallback_reason_where(
             Status::Missing => Some(FallbackReason::Missing),
             Status::Changed => Some(FallbackReason::Changed),
         },
-        TranscriptionModelId::ParakeetUltra => {
-            (!crate::labs::parakeet_ultra()).then_some(FallbackReason::LabsOff)
-        }
-        _ => None,
+        id => id
+            .catalog_lab()
+            .filter(|lab| !crate::labs::catalog_lab_on(*lab))
+            .map(|_| FallbackReason::LabsOff),
     }
 }
 
@@ -592,7 +593,7 @@ fn profile(header: &GgufHeader, file_name: &str, types: TensorTypes) -> Result<P
         bail!(
             "its architecture is {architecture}, so it was made for another program. Hex runs \
              only GGUF files converted with transcribe.cpp (Parakeet, Whisper, Qwen3-ASR, \
-             Cohere Transcribe, SenseVoice, GigaAM, or Canary); for a model in Hex's list, \
+             Cohere Transcribe, Cohere Transcribe 2, SenseVoice, GigaAM, or Canary); for a model in Hex's list, \
              download it from the list instead"
         );
     }

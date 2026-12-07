@@ -296,6 +296,13 @@ pub(super) fn selection_notice(ui: &Ui) -> Option<String> {
             &[("model", model.name.as_ref()), ("fallback", fallback)],
         ));
     }
+    if model.id.catalog_lab() == Some(crate::labs::Feature::CohereTranscribe2) && !model.available()
+    {
+        return Some(tr_named(
+            "{model} needs Labs › Cohere Transcribe 2, so Hex uses {fallback} until you turn it on or choose another model",
+            &[("model", model.name.as_ref()), ("fallback", fallback)],
+        ));
+    }
     let TranscriptionModelId::Custom(id) = model.id else {
         return None;
     };

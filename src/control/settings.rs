@@ -426,6 +426,11 @@ pub fn apply(
                 return Err(invalid(name, why));
             }
         }
+        "labs.cohere_transcribe_2" if !candidate.labs.cohere_transcribe_2 => {
+            if let Some(why) = crate::labs::Feature::CohereTranscribe2.off_refusal(settings) {
+                return Err(invalid(name, why));
+            }
+        }
         "show_dock_icon" => effects.push(Effect::DockIcon),
         "updates.channel" => effects.push(Effect::CheckForUpdates),
         _ => {}

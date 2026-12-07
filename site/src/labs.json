@@ -399,6 +399,19 @@
       "title": "Parakeet Ultra"
     },
     {
+      "added": "2026-12-07",
+      "group": "models",
+      "groupTitle": "Models",
+      "id": "cohere-transcribe-2",
+      "oses": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "summary": "Offer Cohere Transcribe 2 and its smaller Nano, newer Cohere models for 14 languages, in the speech model list",
+      "title": "Cohere Transcribe 2"
+    },
+    {
       "added": "2026-11-01",
       "group": "shortcuts",
       "groupTitle": "Shortcuts",

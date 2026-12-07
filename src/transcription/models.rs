@@ -40,6 +40,8 @@ pub enum TranscriptionModelId {
     IvritWhisperLargeV3Turbo,
     SenseVoiceSmall,
     CohereTranscribe,
+    CohereTranscribe2,
+    CohereTranscribe2Nano,
     UnderdogBark3Pro,
     UnderdogBark3Clean,
     ParakeetUltra,
@@ -80,6 +82,8 @@ impl TranscriptionModelId {
             Self::IvritWhisperLargeV3Turbo => "ivrit_whisper_large_v3_turbo",
             Self::SenseVoiceSmall => "sense_voice_small",
             Self::CohereTranscribe => "cohere_transcribe",
+            Self::CohereTranscribe2 => "cohere_transcribe_2",
+            Self::CohereTranscribe2Nano => "cohere_transcribe_2_nano",
             Self::UnderdogBark3Pro => "underdog_bark_3_pro",
             Self::UnderdogBark3Clean => "underdog_bark_3_clean",
             Self::ParakeetUltra => "parakeet_ultra",
@@ -98,11 +102,23 @@ impl TranscriptionModelId {
         matches!(self, Self::Custom(_))
     }
 
-    /// A model behind its own Labs toggle: an import, or Parakeet Ultra. A
-    /// saved choice of one stays saved while it can't run, and the listener
-    /// runs a fallback (`custom_models::runnable`).
+    /// A model behind its own Labs toggle: an import, Parakeet Ultra, or a
+    /// Cohere Transcribe 2 model. A saved choice of one stays saved while it
+    /// can't run, and the listener runs a fallback (`custom_models::runnable`).
     pub const fn is_labs_gated(self) -> bool {
-        matches!(self, Self::Custom(_) | Self::ParakeetUltra)
+        matches!(self, Self::Custom(_)) || self.catalog_lab().is_some()
+    }
+
+    /// The Labs feature a catalog model needs before it is listed, chosen,
+    /// downloaded, or run.
+    pub const fn catalog_lab(self) -> Option<crate::labs::Feature> {
+        match self {
+            Self::ParakeetUltra => Some(crate::labs::Feature::ParakeetUltra),
+            Self::CohereTranscribe2 | Self::CohereTranscribe2Nano => {
+                Some(crate::labs::Feature::CohereTranscribe2)
+            }
+            _ => None,
+        }
     }
 }
 
@@ -122,6 +138,8 @@ impl FromStr for TranscriptionModelId {
             "ivrit_whisper_large_v3_turbo" => Ok(Self::IvritWhisperLargeV3Turbo),
             "sense_voice_small" => Ok(Self::SenseVoiceSmall),
             "cohere_transcribe" => Ok(Self::CohereTranscribe),
+            "cohere_transcribe_2" => Ok(Self::CohereTranscribe2),
+            "cohere_transcribe_2_nano" => Ok(Self::CohereTranscribe2Nano),
             "underdog_bark_3_pro" => Ok(Self::UnderdogBark3Pro),
             "underdog_bark_3_clean" => Ok(Self::UnderdogBark3Clean),
             "parakeet_ultra" => Ok(Self::ParakeetUltra),
@@ -459,8 +477,9 @@ pub fn max_audio_chunk_samples(architecture: &str, max_audio_ms: i64) -> Option<
     // own long-form loop also decodes a near-silent remainder, which it fills
     // with invented text (#1770).
     let maximum_ms = match (architecture, max_audio_ms) {
-        ("cohere_asr", limit) if limit > 0 => limit.min(35_000),
-        ("cohere_asr", _) => 35_000,
+        // Cohere Transcribe 2 (`cohere_v2`) keeps the same 35-second window.
+        ("cohere_asr" | "cohere_v2", limit) if limit > 0 => limit.min(35_000),
+        ("cohere_asr" | "cohere_v2", _) => 35_000,
         ("whisper", limit) if limit > 0 => limit.min(30_000),
         ("whisper", _) => 30_000,
         (_, limit) => limit,
@@ -1144,6 +1163,58 @@ mod tests {
                     .iter()
                     .all(|choice| choice.model.id != fluid.id),
                 "Fluid Speech Pro is never recommended ({language})"
+            );
+        }
+    }
+
+    #[test]
+    fn cohere_transcribe_2_models_are_offered_only_with_their_lab() {
+        let lab = crate::labs::Feature::CohereTranscribe2;
+        for id in [
+            TranscriptionModelId::CohereTranscribe2,
+            TranscriptionModelId::CohereTranscribe2Nano,
+        ] {
+            let model = definition(id);
+            assert_eq!(id.catalog_lab(), Some(lab));
+            assert!(id.is_labs_gated());
+            assert_eq!(model.available(), crate::labs::catalog_lab_on(lab));
+            assert!(model.accepts_language_hint && !model.streams);
+            assert_eq!(
+                model.languages,
+                definition(TranscriptionModelId::CohereTranscribe).languages
+            );
+            let ModelRuntime::Gguf(artifact) = &model.runtime else {
+                panic!("{id:?} is a GGUF model");
+            };
+            assert_eq!(artifact.architecture, "cohere_v2");
+            for language in [AUTO_LANGUAGE, "en", "el", "vi"] {
+                assert!(
+                    choices_for_runtime(language)
+                        .iter()
+                        .all(|choice| choice.model.id != id),
+                    "{id:?} is never recommended ({language})"
+                );
+            }
+            let saved = TranscriptionSelection {
+                model: id,
+                language: "fr".into(),
+            };
+            assert!(validate_saved(&saved).is_ok());
+            if !crate::labs::catalog_lab_on(lab) {
+                assert!(validate(&saved).is_err());
+                assert_eq!(
+                    super::super::custom_models::runnable(&saved),
+                    super::super::custom_models::fallback()
+                );
+            }
+            let mut settings = crate::app_settings::AppSettings::default();
+            assert!(lab.off_refusal(&settings).is_none());
+            settings.transcription = saved;
+            assert!(lab.off_refusal(&settings).is_some());
+            assert!(
+                crate::labs::Feature::ParakeetUltra
+                    .off_refusal(&settings)
+                    .is_none()
             );
         }
     }
@@ -2352,6 +2423,8 @@ mod tests {
             Some(560_000)
         );
         assert_eq!(max_audio_chunk_samples("cohere_asr", 0), Some(560_000));
+        assert_eq!(max_audio_chunk_samples("cohere_v2", 0), Some(560_000));
+        assert_eq!(max_audio_chunk_samples("cohere_v2", 60_000), Some(560_000));
         assert_eq!(max_audio_chunk_samples("cohere_asr", 10_000), Some(160_000));
         assert_eq!(max_audio_chunk_samples("parakeet", 60_000), Some(960_000));
     }

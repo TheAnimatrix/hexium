@@ -902,11 +902,15 @@ fn model_selection_where(
             ));
         }
     }
-    if parsed == Some(TranscriptionModelId::ParakeetUltra) && !crate::labs::parakeet_ultra() {
+    if let Some(lab) = parsed.and_then(TranscriptionModelId::catalog_lab)
+        && !crate::labs::catalog_lab_on(lab)
+    {
         return Err(ControlError::new(
             "model-unavailable",
             format!(
-                "`{model}` can't be used: turn on Labs › Parakeet Ultra: hex labs on parakeet-ultra"
+                "`{model}` can't be used: turn on Labs › {}: hex labs on {}",
+                lab.title(),
+                lab.name()
             ),
         ));
     }

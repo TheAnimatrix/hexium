@@ -185,6 +185,7 @@ define_features! {
     DoubleTapModifiers => labs(double_tap_modifiers), "double-tap-modifiers", Shortcuts, Everyone, MACOS, 20261109;
     BenchmarkDetails => labs(benchmark_details), "benchmark-details", Models, Everyone, EVERY, 20261031;
     ParakeetUltra => labs(parakeet_ultra), "parakeet-ultra", Models, Everyone, EVERY, 20261101;
+    CohereTranscribe2 => labs(cohere_transcribe_2), "cohere-transcribe-2", Models, Everyone, EVERY, 20261207;
     StandaloneSpecialKeys => labs(standalone_special_keys), "special-keys", Shortcuts, Everyone, WINDOWS_LINUX, 20261101;
     HistoryStats => labs(history_stats), "history-stats", History, Everyone, EVERY, 20261101;
     HistoryStatsStrip => labs(history_stats_strip), "history-stats-strip", History, Everyone, EVERY, 20261123;
@@ -330,15 +331,22 @@ impl Feature {
         }
     }
 
-    /// Why turning this feature off is refused now: Parakeet Ultra stays on
-    /// while it is the dictation model, until a switch to another succeeds.
+    /// Why turning this feature off is refused now: a catalog model's lab
+    /// (Parakeet Ultra, Cohere Transcribe 2) stays on while one of its models
+    /// is the dictation model, until a switch to another succeeds.
     pub fn off_refusal(self, settings: &AppSettings) -> Option<&'static str> {
-        (self == Self::ParakeetUltra
-            && settings.transcription.model
-                == crate::transcription::models::TranscriptionModelId::ParakeetUltra)
-            .then_some(
+        if settings.transcription.model.catalog_lab() != Some(self) {
+            return None;
+        }
+        match self {
+            Self::ParakeetUltra => Some(
                 "Parakeet Ultra is the dictation model; choose another model before turning it off",
-            )
+            ),
+            Self::CohereTranscribe2 => Some(
+                "A Cohere Transcribe 2 model is the dictation model; choose another model before turning it off",
+            ),
+            _ => None,
+        }
     }
 
     pub fn set(self, settings: &mut AppSettings, on: bool) {

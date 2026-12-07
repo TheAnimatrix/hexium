@@ -111,6 +111,9 @@ impl Feature {
             Self::ParakeetUltra => {
                 "Offer Parakeet Ultra, a tuned Parakeet v3 from Moondream, in the speech model list"
             }
+            Self::CohereTranscribe2 => {
+                "Offer Cohere Transcribe 2 and its smaller Nano, newer Cohere models for 14 languages, in the speech model list"
+            }
             Self::StandaloneSpecialKeys if cfg!(target_os = "windows") => {
                 "Use Insert, Home, End, Page Up, or Page Down as a shortcut by itself"
             }

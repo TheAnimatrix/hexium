@@ -938,20 +938,22 @@ fn rows(ui: &Ui) -> Vec<Row> {
     if caps.os == super::platform::Os::Macos {
         rows.push(row(Feature::VoiceIsolation, Some(&MIC)));
     }
-    let ultra_locked = Feature::ParakeetUltra.managed().is_none()
-        && Feature::ParakeetUltra.off_refusal(&ui.settings).is_some();
-    let ultra = row(Feature::ParakeetUltra, None);
-    // A managed row already says so.
-    rows.push(if ultra.locked || !ultra_locked {
-        ultra
-    } else {
-        Row {
-            locked: true,
-            about: tr("On while it is the dictation model. Choose another model to turn it off.")
-                .into(),
-            ..ultra
-        }
-    });
+    for feature in [Feature::ParakeetUltra, Feature::CohereTranscribe2] {
+        let model_locked =
+            feature.managed().is_none() && feature.off_refusal(&ui.settings).is_some();
+        let model_row = row(feature, None);
+        // A managed row already says so.
+        rows.push(if model_row.locked || !model_locked {
+            model_row
+        } else {
+            Row {
+                locked: true,
+                about: tr("On while it is the dictation model. Choose another model to turn it off.")
+                    .into(),
+                ..model_row
+            }
+        });
+    }
     if caps.share_shortcut {
         rows.push(row(Feature::ShareShortcut, Some(&KEYBOARD)));
     }
@@ -1098,6 +1100,7 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::DoubleTapModifiers => "lab-double-tap-modifiers",
         Feature::BenchmarkDetails => "lab-benchmark-details",
         Feature::ParakeetUltra => "lab-parakeet-ultra",
+        Feature::CohereTranscribe2 => "lab-cohere-transcribe-2",
         Feature::StandaloneSpecialKeys => "lab-special-keys",
         Feature::HistoryStats => "lab-history-stats",
         Feature::HistoryStatsStrip => "lab-history-stats-strip",

@@ -305,6 +305,12 @@ pub fn hold_through_keys() -> bool {
     feature_on(Feature::HoldThroughKeys)
 }
 
+/// Whether a catalog model's Labs feature (`TranscriptionModelId::catalog_lab`)
+/// is on in this process.
+pub fn catalog_lab_on(feature: Feature) -> bool {
+    feature_on(feature)
+}
+
 /// Parakeet Ultra joins the catalog (read wherever a model is listed,
 /// chosen, or run).
 pub fn parakeet_ultra() -> bool {

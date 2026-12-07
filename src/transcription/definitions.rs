@@ -11,7 +11,8 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use super::artifacts::{
-    COHERE_ARTIFACT, COHERE_LANGUAGES, FLUID_SPEECH_PRO_ARTIFACT, GIGAAM_V3_E2E_RNNT_ARTIFACT,
+    COHERE_ARTIFACT, COHERE_LANGUAGES, COHERE_TRANSCRIBE_2_ARTIFACT,
+    COHERE_TRANSCRIBE_2_NANO_ARTIFACT, FLUID_SPEECH_PRO_ARTIFACT, GIGAAM_V3_E2E_RNNT_ARTIFACT,
     GRANITE_SPEECH_5_ARTIFACT, GRANITE_SPEECH_5_LANGUAGES, INDIC_TRANSCRIBE_FLEX_ARTIFACT,
     INDIC_TRANSCRIBE_LANGUAGES, IVRIT_WHISPER_ARTIFACT, KB_WHISPER_MEDIUM_ARTIFACT,
     NB_WHISPER_MEDIUM_ARTIFACT, NEMOTRON_3_5_ASR_ARTIFACT, NEMOTRON_3_5_LANGUAGES,
@@ -143,10 +144,7 @@ impl ModelDefinition {
                 super::custom_models::usable(id)
                     && (!super::custom_models::uses_k_quants(id) || k_quants)
             }
-            (ModelRuntime::Gguf(_), TranscriptionModelId::ParakeetUltra) => {
-                crate::labs::parakeet_ultra()
-            }
-            (ModelRuntime::Gguf(_), _) => true,
+            (ModelRuntime::Gguf(_), id) => id.catalog_lab().is_none_or(crate::labs::catalog_lab_on),
         }
     }
 
@@ -467,6 +465,34 @@ pub const MODELS: &[ModelDefinition] = &[
         word_error_rate: Some(1.27),
         streams: false,
         runtime: gguf(&COHERE_ARTIFACT),
+        languages: languages(COHERE_LANGUAGES),
+        accepts_language_hint: true,
+        supports_language_detection: false,
+    },
+    ModelDefinition {
+        id: TranscriptionModelId::CohereTranscribe2,
+        name: text("Cohere Transcribe 2"),
+        // Not measured in Hex yet: a 2B model like 03-2026, so its figure.
+        realtime: "~73x",
+        // LibriSpeech test-clean, transcribe.cpp's published Q8_0 figure;
+        // not measured in Hex.
+        word_error_rate: Some(1.37),
+        streams: false,
+        runtime: gguf(&COHERE_TRANSCRIBE_2_ARTIFACT),
+        languages: languages(COHERE_LANGUAGES),
+        accepts_language_hint: true,
+        supports_language_detection: false,
+    },
+    ModelDefinition {
+        id: TranscriptionModelId::CohereTranscribe2Nano,
+        name: text("Cohere Transcribe 2 Nano"),
+        // Not measured in Hex yet; a quarter of the 2B model's weights, so
+        // an estimate.
+        realtime: "~150x",
+        // LibriSpeech test-clean, transcribe.cpp's published Q8_0 figure.
+        word_error_rate: Some(1.59),
+        streams: false,
+        runtime: gguf(&COHERE_TRANSCRIBE_2_NANO_ARTIFACT),
         languages: languages(COHERE_LANGUAGES),
         accepts_language_hint: true,
         supports_language_detection: false,

@@ -147,6 +147,23 @@ const PARAKEET_ULTRA_RECORD: BenchmarkRecord = BenchmarkRecord {
 };
 
 /// transcribe.cpp's published conversion benchmark for the Q8_0 file
+/// (handy-computer/cohere-transcribe-2.0-gguf's card at c5ee570b):
+/// LibriSpeech test-clean in full, batch 8, no timestamps, the `en` hint,
+/// decoded on CUDA at transcribe.cpp 4a4e08f9; not measured in Hex.
+const COHERE_TRANSCRIBE_2_RECORD: BenchmarkRecord = BenchmarkRecord {
+    value: 1.37,
+    source_revision: Some("4a4e08f9"),
+    ..PARAKEET_ULTRA_RECORD
+};
+
+/// The same benchmark for the Nano's Q8_0 file
+/// (handy-computer/cohere-transcribe-2.0-nano-gguf's card at e964315c).
+const COHERE_TRANSCRIBE_2_NANO_RECORD: BenchmarkRecord = BenchmarkRecord {
+    value: 1.59,
+    ..COHERE_TRANSCRIBE_2_RECORD
+};
+
+/// transcribe.cpp's published conversion benchmark for the Q8_0 file
 /// (`catalog/orukeet.json`, handy-computer/orukeet-gguf's card): LibriSpeech
 /// test-clean in full, batch 8, no timestamps, the `en` hint, decoded on CUDA
 /// at transcribe.cpp 37273409. The benchmark file's digest and the scorer
@@ -244,6 +261,8 @@ pub fn benchmark(model: &ModelDefinition) -> Option<BenchmarkRecord> {
         TranscriptionModelId::QwenCleoAsr17B => Some(QWENCLEO_RECORD),
         TranscriptionModelId::IvritWhisperLargeV3Turbo => Some(IVRIT_WHISPER_RECORD),
         TranscriptionModelId::ParakeetUltra => Some(PARAKEET_ULTRA_RECORD),
+        TranscriptionModelId::CohereTranscribe2 => Some(COHERE_TRANSCRIBE_2_RECORD),
+        TranscriptionModelId::CohereTranscribe2Nano => Some(COHERE_TRANSCRIBE_2_NANO_RECORD),
         TranscriptionModelId::Orukeet => Some(ORUKEET_RECORD),
         TranscriptionModelId::Nemotron35Asr => Some(NEMOTRON_3_5_ASR_RECORD),
         TranscriptionModelId::GigaAmV3 => Some(GIGAAM_V3_RECORD),
