@@ -52,6 +52,10 @@ golden:windows-labs-light
 # What's new opens YOLO mode in Labs › Output, where Hexium's labs come first.
 golden:whats-new-yolo-dark
 golden:whats-new-yolo-light
+# The What's new feed lists the labs this build offers: Hexium's own, not
+# upstream's OpenCode ones.
+golden:whats-new-dark
+golden:whats-new-light
 rune_ui::tests::whats_new_opens_controls_without_changing_them
 
 # Upstream's newer OpenCode tests: without OpenCode a capture is never sent
@@ -61,3 +65,17 @@ capture_host::routing::tests::looked::apply_given_up_transitions_queued_send_to_
 capture_host::routing::tests::looked::permanent_http_refusal_fails_immediately_without_queuing_retry
 control::settings::tests::capture_routing_is_set_as_one_object_without_a_jev_key
 dictation::processor::tests::a_dictation_under_the_cutoff_skips_the_rewrite
+
+# Modes without the Processing section (the OpenCode rewrite): no model
+# label, no short-dictation cutoff, no Paste-short-dictations-fast lab, and
+# the app picker's card sits higher.
+rune_ui::tests::an_unset_model_says_automatic_only_while_hex_ranks_a_model
+rune_ui::tests::short_dictation_cutoff_shows_in_modes_only_with_its_lab
+rune_ui::tests::panes::contributed_options_are_labs_toggles_off_by_default
+rune_ui::tests::application_picker::the_yolo_mode_picker_floats_below_its_button_past_the_card
+
+# Language menus with Hexium's eight Indic languages are longer, so the
+# option these tests scroll to lands outside their window.
+rune_ui::tests::changing_only_the_language_prepares_the_same_model_again
+rune_ui::tests::language_always_sits_above_speech_model_and_switches_or_opens_the_picker
+rune_ui::tests::the_picker_header_switches_languages_in_place
