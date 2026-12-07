@@ -53,3 +53,11 @@ golden:windows-labs-light
 golden:whats-new-yolo-dark
 golden:whats-new-yolo-light
 rune_ui::tests::whats_new_opens_controls_without_changing_them
+
+# Upstream's newer OpenCode tests: without OpenCode a capture is never sent
+# (routing reads it as managed off), `capture.routing` is hidden from
+# `hex settings`, and no dictation or typed text reaches the rewrite.
+capture_host::routing::tests::looked::apply_given_up_transitions_queued_send_to_failed
+capture_host::routing::tests::looked::permanent_http_refusal_fails_immediately_without_queuing_retry
+control::settings::tests::capture_routing_is_set_as_one_object_without_a_jev_key
+dictation::processor::tests::a_dictation_under_the_cutoff_skips_the_rewrite
