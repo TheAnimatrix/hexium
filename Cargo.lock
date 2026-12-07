@@ -7090,22 +7090,28 @@ dependencies = [
 
 [[package]]
 name = "transcribe-cpp"
-version = "0.4.1"
-source = "git+https://github.com/TheAnimatrix/transcribe.cpp?rev=15f2e5459d1185a326671ad74a47e7ab31e56270#15f2e5459d1185a326671ad74a47e7ab31e56270"
+version = "0.6.0"
+source = "git+https://github.com/TheAnimatrix/transcribe.cpp?rev=e7dcfdbcc4615fedbba9bc0ad5fe9a7606ecfbbd#e7dcfdbcc4615fedbba9bc0ad5fe9a7606ecfbbd"
 dependencies = [
  "log",
  "thiserror 2.0.21",
  "transcribe-cpp-sys",
+ "transcribe-cpp-types",
 ]
 
 [[package]]
 name = "transcribe-cpp-sys"
-version = "0.4.1"
-source = "git+https://github.com/TheAnimatrix/transcribe.cpp?rev=15f2e5459d1185a326671ad74a47e7ab31e56270#15f2e5459d1185a326671ad74a47e7ab31e56270"
+version = "0.6.0"
+source = "git+https://github.com/TheAnimatrix/transcribe.cpp?rev=e7dcfdbcc4615fedbba9bc0ad5fe9a7606ecfbbd#e7dcfdbcc4615fedbba9bc0ad5fe9a7606ecfbbd"
 dependencies = [
  "cmake",
  "serde_json",
 ]
+
+[[package]]
+name = "transcribe-cpp-types"
+version = "0.6.0"
+source = "git+https://github.com/TheAnimatrix/transcribe.cpp?rev=e7dcfdbcc4615fedbba9bc0ad5fe9a7606ecfbbd#e7dcfdbcc4615fedbba9bc0ad5fe9a7606ecfbbd"
 
 [[package]]
 name = "transcribe-rs"

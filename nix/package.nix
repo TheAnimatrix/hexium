@@ -90,8 +90,8 @@ let
       rev = "9d4b4636f1f7e6d172053a0b6469a334c0bfc227";
       hash = "sha256-h7g5m6MAQ+7SjmZjLfXbKaTvbCyBLcEGwop3oFzL4qg=";
     };
-    "transcribe-cpp-sys-0.4.1" = {
-      rev = "762cd9f9df42975a91a2690012fa12c3f34d2528";
+    "transcribe-cpp-sys-0.6.0" = {
+      rev = "e7dcfdbcc4615fedbba9bc0ad5fe9a7606ecfbbd";
       hash = "sha256-u9RtB7XCK/hGFAZ1ZZBz/OneUuPUhvTDWAm662lx1dM=";
     };
   };
