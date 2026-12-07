@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Hex
+Name=Hexium
 Comment=Local voice dictation
 Exec=@HEX_BIN@
 Icon=anomaly.hex
@@ -11,5 +11,5 @@ StartupWMClass=anomaly.hex
 Actions=quit;
 
 [Desktop Action quit]
-Name=Quit Hex
+Name=Quit Hexium
 Exec=@HEX_BIN@ quit
