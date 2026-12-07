@@ -753,7 +753,15 @@ fn write_entry(applications: &Path, entry: &Path, contents: &str) -> Result<()> 
 }
 
 /// `entry` with every `Icon=` naming Hex's icon (`anomaly.hex` in hicolor).
+/// Hexium: and every `Name=` naming Hexium (`crate::hexium_brand`).
 pub(crate) fn with_icon(entry: &str) -> String {
+    #[cfg(not(test))]
+    return crate::hexium_brand::entry_names(&hex_with_icon(entry));
+    #[cfg(test)]
+    hex_with_icon(entry)
+}
+
+fn hex_with_icon(entry: &str) -> String {
     let mut named = String::with_capacity(entry.len());
     for line in entry.lines() {
         if line.trim_start().starts_with("Icon=") {
@@ -786,7 +794,8 @@ fn moved_entry(old: &str) -> String {
 /// `NoDisplay`, not `Hidden`: the portal refuses an app whose entry is Hidden.
 fn desktop_entry(executable: &str, hidden: bool) -> String {
     format!(
-        "[Desktop Entry]\nType=Application\nName=Hex\nComment=Local voice dictation\nExec={}\nIcon={APP_ID}\nTerminal=false\nCategories=Utility;Accessibility;\nStartupWMClass={APP_ID}\n{}{MANAGED_MARK}\n",
+        "[Desktop Entry]\nType=Application\nName={}\nComment=Local voice dictation\nExec={}\nIcon={APP_ID}\nTerminal=false\nCategories=Utility;Accessibility;\nStartupWMClass={APP_ID}\n{}{MANAGED_MARK}\n",
+        crate::hexium_brand::shown("Hex"),
         exec_argument(executable),
         if hidden { "NoDisplay=true\n" } else { "" }
     )

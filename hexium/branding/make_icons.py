@@ -11,6 +11,8 @@ rounded square. Outputs, all at the paths Hex's build already reads:
     resources/windows/hex.ico           installer + exe icon (16-256 px)
     resources/windows/icon-{32,64,128}.png   window icons (white glyph)
     resources/windows/tray-32.rgba      tray icon, raw 32x32 RGBA (white glyph)
+    packaging/linux/icons/hicolor/<n>x<n>/apps/anomaly.hex.png   Linux app icon
+    resources/linux/tray-symbolic.svg   Linux tray icon (glyph in the panel's color)
     app/AppIcon.icon/Assets/Image.png   macOS Icon Composer layer (white glyph)
     app/AppIcon.icon/icon.json          macOS background gradient
 """
@@ -19,6 +21,7 @@ import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+from PIL.PngImagePlugin import PngInfo
 
 ROOT = Path(__file__).resolve().parents[2]
 TOP = (255, 153, 51)      # saffron
@@ -73,6 +76,52 @@ def app_icon(size: int) -> Image.Image:
     return out.resize((size, size), Image.LANCZOS)
 
 
+LINUX_SIZES = (16, 24, 32, 48, 64, 128, 256, 512)
+# Hex replaces, and its installer removes, only icons carrying this mark.
+MANAGED = "X-Hex-Managed=true"
+
+
+def tray_svg() -> str:
+    """The glyph as filled paths in a 32 px box, so panels recolor it."""
+    r = 16 * 0.96
+    stroke = r * 0.13
+    inner = r - stroke / math.cos(math.radians(30))
+    f = lambda v: f"{v:.3f}".rstrip("0").rstrip(".")
+    ring = lambda radius: "M" + "L".join(f"{f(x)} {f(y)}" for x, y in hexagon(16, 16, radius)) + "Z"
+    bar_w = r * 0.13
+    gap = r * 0.09
+    heights = [0.34, 0.66, 1.0, 0.66, 0.34]
+    total = len(heights) * bar_w + (len(heights) - 1) * gap
+    rr = bar_w / 2
+    paths = [f'  <path class="ColorScheme-Text" fill="currentColor" fill-rule="evenodd" d="{ring(r)}{ring(inner)}"/>']
+    for i, hf in enumerate(heights):
+        bh = r * 0.95 * hf
+        x = 16 - total / 2 + i * (bar_w + gap)
+        top, bottom = 16 - bh / 2, 16 + bh / 2
+        d = (f"M{f(x)} {f(top + rr)}A{f(rr)} {f(rr)} 0 0 1 {f(x + bar_w)} {f(top + rr)}"
+             f"L{f(x + bar_w)} {f(bottom - rr)}A{f(rr)} {f(rr)} 0 0 1 {f(x)} {f(bottom - rr)}Z")
+        paths.append(f'  <path class="ColorScheme-Text" fill="currentColor" d="{d}"/>')
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">\n'
+        "  <!--\n"
+        "    Hexium's tray mark as a symbolic icon: a hexagon outline around five\n"
+        "    waveform bars, drawn in the panel's text color. Written by\n"
+        "    hexium/branding/make_icons.py.\n"
+        "\n"
+        "    Plasma 6 loads this icon name with the panel's own palette and recolors it\n"
+        "    through KDE's current-color-scheme stylesheet. GNOME's AppIndicator\n"
+        "    extension and Waybar recolor it because its name ends in -symbolic, not\n"
+        "    through that stylesheet. Hosts that do not recolor it show this default,\n"
+        "    chosen like the tray pixmap from the desktop's color-scheme preference.\n"
+        "\n"
+        f"    {MANAGED}\n"
+        "  -->\n"
+        '  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#ffffff; }</style>\n'
+        + "\n".join(paths)
+        + "\n</svg>\n"
+    )
+
+
 def main() -> None:
     win = ROOT / "resources" / "windows"
     big = app_icon(256)
@@ -80,6 +129,13 @@ def main() -> None:
     for s in (32, 64, 128):
         glyph(s, s).save(win / f"icon-{s}.png")
     (win / "tray-32.rgba").write_bytes(glyph(32, 32).tobytes())
+
+    hicolor = ROOT / "packaging" / "linux" / "icons" / "hicolor"
+    info = PngInfo()
+    info.add_text("Comment", MANAGED)
+    for s in LINUX_SIZES:
+        app_icon(s).save(hicolor / f"{s}x{s}" / "apps" / "anomaly.hex.png", pnginfo=info, optimize=True)
+    (ROOT / "resources" / "linux" / "tray-symbolic.svg").write_text(tray_svg())
 
     mac = ROOT / "app" / "AppIcon.icon"
     glyph(1488, 1672).save(mac / "Assets" / "Image.png")

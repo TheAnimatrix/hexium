@@ -404,13 +404,14 @@ fn entry(executable: &Path) -> String {
     format!(
         "[Desktop Entry]\n\
          Type=Application\n\
-         Name=Hex\n\
+         Name={}\n\
          Comment=Local voice dictation\n\
          Exec={} start\n\
          Icon={}\n\
          Terminal=false\n\
          X-GNOME-Autostart-enabled=true\n\
          {MANAGED_MARK}\n",
+        crate::hexium_brand::shown("Hex"),
         crate::linux::portal::exec_argument(&executable.to_string_lossy()),
         crate::linux::portal::APP_ID,
     )

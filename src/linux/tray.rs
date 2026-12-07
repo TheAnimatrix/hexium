@@ -69,7 +69,7 @@ pub(crate) fn start(
     }
     drop(runtime);
     let icon = rune::TrayIcon::rgba(tray_icon::SIZE, tray_icon::SIZE, tray_icon::pixels(light));
-    let mut spec = rune::TraySpec::new("hex", "Hex", icon)
+    let mut spec = rune::TraySpec::new("hex", crate::hexium_brand::shown("Hex"), icon)
         .tooltip(view.tooltip())
         .menu(view.menu());
     if symbolic.present {

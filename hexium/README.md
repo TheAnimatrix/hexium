@@ -21,7 +21,7 @@ the newest upstream, tests it, and ships it.
 | build against patched transcribe.cpp and Rune | `Cargo.toml` / `Cargo.lock` (written by `sync.sh`) |
 | import Canary GGUFs and offer Indic languages | `custom_models.rs`, `languages.rs` |
 | own identity | name, folders, Windows lock/login item/installer/publisher, macOS bundle id |
-| new icon | `resources/windows/*`, `app/AppIcon.icon` (from `branding/make_icons.py`) |
+| new icon | `resources/windows/*`, `app/AppIcon.icon`, Linux's `packaging/linux/icons/*` and `resources/linux/tray-symbolic.svg` (from `branding/make_icons.py`) |
 | Indic-Transcribe-Flex as a built-in model | `artifacts.rs`, `models.rs`, picker blurb |
 | Auto language for Indic-Transcribe-Flex | `language_id.rs` (VoxLingua107), one step in `gguf_session::run`, the identifier's download in `models.rs` |
 | learn from fixes, quote what's on screen | `dictation/{fix_learning,screen_quotes,screen_text}.rs`, a screen reader per OS (`accessibility/`, `windows/`, `linux/atspi/`), two Labs switches, one step in `processor.rs` and one in the shared paste delivery (`dictation/modes/output.rs`), and the Undo toast (`rune_ui/live_text/learned_words.rs`, installed beside live text on each OS) |
@@ -30,7 +30,7 @@ the newest upstream, tests it, and ships it.
 | release workflow | `.github/workflows/hexium-release.yml`, the changelog (`hexium/release-notes.py`) and update manifest (`hexium/release-manifest.py`) |
 | no assistant integration | one switch in `app_paths.rs` plus hidden UI and docs |
 | update in the app | Hex's updater (`src/updater*`) reads Hexium's releases: manifest URL, one channel, no Anomaly signature, Hexium's names |
-| say Hexium in the UI | `src/hexium_brand.rs`, one call in `desktop::i18n::tr` |
+| say Hexium in the UI | `src/hexium_brand.rs`, one call in `desktop::i18n::tr`; on Linux also the desktop entries (`packaging/anomaly.hex.desktop`, `linux/portal.rs`, `linux/login_item.rs`) and the tray title (`linux/tray.rs`) |
 | sync and checks | `hexium/sync.sh`, `hexium/forks`, `hexium/scrub-docs.py`, `hexium/check-tests.sh`, `hexium/expected-failures`, `.github/workflows/hexium-{sync,check}.yml` |
 
 ## The sync
