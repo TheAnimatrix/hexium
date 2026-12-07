@@ -22,6 +22,7 @@ pub const OPENCODE: bool = false;
 /// `versions\<version>`. Not `hex.exe`, which Discord and NVIDIA's overlay
 /// take for the game "HEX: Shards of Fate" and show as playing. Older
 /// installs still have `hex.exe`, so nothing else may assume either name.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const WINDOWS_EXECUTABLE: &str = if HEXIUM { "hexium.exe" } else { "hex.exe" };
 
 /// Whether this is a local build (`HEX_LOCAL_BUILD=1`): made from a checkout

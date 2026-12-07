@@ -948,8 +948,10 @@ fn rows(ui: &Ui) -> Vec<Row> {
         } else {
             Row {
                 locked: true,
-                about: tr("On while it is the dictation model. Choose another model to turn it off.")
-                    .into(),
+                about: tr(
+                    "On while it is the dictation model. Choose another model to turn it off.",
+                )
+                .into(),
                 ..model_row
             }
         });

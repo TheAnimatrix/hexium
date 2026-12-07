@@ -312,7 +312,8 @@ pub fn catalog_lab_on(feature: Feature) -> bool {
 }
 
 /// Parakeet Ultra joins the catalog (read wherever a model is listed,
-/// chosen, or run).
+/// chosen, or run). Runtime gating reads `catalog_lab_on`; tests read this.
+#[cfg(test)]
 pub fn parakeet_ultra() -> bool {
     feature_on(Feature::ParakeetUltra)
 }
