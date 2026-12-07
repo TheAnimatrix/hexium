@@ -90,6 +90,33 @@ fn rename(text: &str) -> String {
     out
 }
 
+/// The Modes editor's correction placeholders, translated. Without OpenCode
+/// their example words are Hex's; every language keeps the example word as
+/// written, so the translations stay as they are.
+fn example(translated: &str, upstream: &str, ours: &str) -> String {
+    if crate::app_paths::OPENCODE {
+        translated.to_owned()
+    } else {
+        translated.replace(upstream, ours)
+    }
+}
+
+pub(crate) fn phrase_hint() -> String {
+    example(
+        crate::desktop::i18n::tr("Spoken phrase (e.g. open code)"),
+        "open code",
+        "hex app",
+    )
+}
+
+pub(crate) fn output_hint() -> String {
+    example(
+        crate::desktop::i18n::tr("Replacement (e.g. OpenCode)"),
+        "OpenCode",
+        "Hex",
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

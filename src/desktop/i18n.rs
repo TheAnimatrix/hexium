@@ -26,6 +26,7 @@ mod confirm_cancel;
 mod dictation_menu;
 mod failures;
 mod french;
+mod hexium;
 mod history;
 mod hud_height;
 mod hungarian;

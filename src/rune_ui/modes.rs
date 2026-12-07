@@ -23,6 +23,8 @@ use super::controls::{
 use super::lists::{LIST_COLUMN_PL, list_row, remove_button, source_list};
 use super::models::{self, Target};
 use super::{Menu, Ui};
+// Hexium: Processing (the OpenCode rewrite) shows only with OpenCode.
+use crate::app_paths::OPENCODE;
 use crate::app_settings::{AppSettings, DictationMode};
 use crate::application_catalog::InstalledApplication;
 use crate::desktop::file_dialog::{Choice, Dialog, Filter, Pending, Target as DialogTarget};
@@ -856,10 +858,7 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     let mut content = page("mode-detail-content");
     content = content.child(basics(ui, p, selection, current, layer));
     content = content.child(corrections(ui, p));
-    // Hexium: the rewrite is OpenCode's, so without it there is no section.
-    if crate::app_paths::OPENCODE {
-        content = content.child(processing(ui, p, selection, current, layer));
-    }
+    content = content.children(OPENCODE.then(|| processing(ui, p, selection, current, layer)));
     content = content.child(transformations(ui, p, current, layer));
     if selection != Selection::Default {
         let action = if ui.modes.delete_armed.as_deref() == Some(&current.name) {
@@ -1234,11 +1233,7 @@ fn corrections(ui: &Ui, p: Paint) -> El {
                 .center_y()
                 .child(
                     TextInput::new(phrase)
-                        .placeholder(hexium_example(
-                            tr("Spoken phrase (e.g. open code)"),
-                            "open code",
-                            "hex app",
-                        ))
+                        .placeholder(crate::hexium_brand::phrase_hint())
                         .width(None)
                         .on_edit(edit_access(move |ui: &mut Ui| {
                             &mut ui.modes.editor.replacements[index].0
@@ -1251,11 +1246,7 @@ fn corrections(ui: &Ui, p: Paint) -> El {
                 .child(text("→").key("arrow").font(p.k.ty.ui).color(p.faint()))
                 .child(
                     TextInput::new(output)
-                        .placeholder(hexium_example(
-                            tr("Replacement (e.g. OpenCode)"),
-                            "OpenCode",
-                            "Hex",
-                        ))
+                        .placeholder(crate::hexium_brand::output_hint())
                         .width(None)
                         .on_edit(edit_access(move |ui: &mut Ui| {
                             &mut ui.modes.editor.replacements[index].1
@@ -1273,17 +1264,6 @@ fn corrections(ui: &Ui, p: Paint) -> El {
         );
     }
     section_with(p, "corrections", tr("Corrections"), add.mr(-4.0), rows)
-}
-
-/// Hexium: a correction placeholder's translated example, with `upstream`
-/// swapped for `ours` when the build has no OpenCode. Every language keeps
-/// the example word as written, so the translations stay as they are.
-fn hexium_example(translated: &str, upstream: &str, ours: &str) -> String {
-    if crate::app_paths::OPENCODE {
-        translated.to_owned()
-    } else {
-        translated.replace(upstream, ours)
-    }
 }
 
 fn processing(
