@@ -3,6 +3,10 @@
 //! `desktop::i18n::tr`, so upstream's strings and translation tables stay
 //! untouched. "Hex Microphone" keeps its name: it is the macOS audio driver's
 //! device name.
+//!
+//! Linux names the app outside `tr` too: the desktop entries Hex writes and
+//! rewrites (launcher, Launch at login) and the tray item's title go through
+//! [`shown`] and [`entry_names`].
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -28,6 +32,33 @@ pub(crate) fn brand(text: &str) -> &str {
     let branded: &'static str = Box::leak(rename(text).into_boxed_str());
     cache.insert(text.to_owned(), branded);
     branded
+}
+
+/// [`brand`] outside tests, like `desktop::i18n::tr`: upstream's tests keep
+/// checking Hex's own text.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn shown(text: &str) -> &str {
+    #[cfg(not(test))]
+    return brand(text);
+    #[cfg(test)]
+    text
+}
+
+/// A desktop entry with each `Name=` (the app's and its actions') branded.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn entry_names(entry: &str) -> String {
+    let mut out = String::with_capacity(entry.len() + 16);
+    for line in entry.lines() {
+        match line.strip_prefix("Name=") {
+            Some(name) => {
+                out.push_str("Name=");
+                out.push_str(brand(name));
+            }
+            None => out.push_str(line),
+        }
+        out.push('\n');
+    }
+    out
 }
 
 fn names_hex(text: &str) -> bool {
@@ -83,5 +114,15 @@ mod tests {
             brand("Hex Microphone is the system default, so Hex listens to {}"),
             "Hex Microphone is the system default, so Hexium listens to {}"
         );
+    }
+
+    #[test]
+    fn linux_desktop_entries_name_hexium() {
+        let entry = "[Desktop Entry]\nName=Hex\nIcon=anomaly.hex\nExec=\"/opt/hex\"\n\n[Desktop Action quit]\nName=Quit Hex\nExec=\"/opt/hex\" quit\n";
+        assert_eq!(
+            entry_names(entry),
+            "[Desktop Entry]\nName=Hexium\nIcon=anomaly.hex\nExec=\"/opt/hex\"\n\n[Desktop Action quit]\nName=Quit Hexium\nExec=\"/opt/hex\" quit\n"
+        );
+        assert_eq!(entry_names(&entry_names(entry)), entry_names(entry));
     }
 }
