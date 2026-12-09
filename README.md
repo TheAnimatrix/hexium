@@ -36,6 +36,21 @@ Grab the latest build from [Releases](https://github.com/TheAnimatrix/hexium/rel
 Macs, or the Linux executable, `.deb` or `.rpm`. Builds are unsigned, so
 Windows SmartScreen and macOS Gatekeeper will ask once.
 
+### Arch Linux
+
+On Arch and its relatives (CachyOS, EndeavourOS, Manjaro), add Hexium's
+signed pacman repository once, then `pacman -Syu` keeps Hexium updated:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/TheAnimatrix/hexium/dev/hexium/arch/hexium-repo.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key C203C8A7DB3177C796A53501C42E49B986F1342B
+printf '\n[hexium]\nServer = https://github.com/TheAnimatrix/hexium/releases/download/arch-x86_64\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu hexium-bin
+```
+
+On ARM, use `arch-aarch64` instead of `arch-x86_64`. The package installs
+`/usr/bin/hex` and replaces `hex-bin`.
+
 **Help wanted: code signing.** Hexium needs a Windows code-signing
 certificate (or a sponsor such as SignPath Foundation) and an Apple Developer
 ID to ship signed builds. If you can help, please open an issue.
