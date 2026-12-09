@@ -49,8 +49,11 @@ jobs:
         env:
           REPOSITORY: ${{ github.repository }}
         run: |
-          tag=$(curl -fsSL "https://api.github.com/repos/$REPOSITORY/releases/latest" \
-            | grep -o '"tag_name": *"[^"]*"' | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
+          # releases/latest redirects to the newest release's tag page
+          # (no API call, so no rate limit).
+          url=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$REPOSITORY/releases/latest")
+          tag=${url##*/releases/tag/}
+          [ "$tag" != "$url" ] || tag=
           [ -n "$tag" ] || { echo "::error::No latest release found."; exit 1; }
           # v3.7.0-hexium.36-adcc85d is version 3.7.0-hexium.36.
           version=$(printf '%s' "$tag" | sed -E 's/^v(.*)-[0-9a-f]{7}$/\1/')
