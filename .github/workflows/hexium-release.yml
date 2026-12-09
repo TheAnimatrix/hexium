@@ -158,7 +158,7 @@ jobs:
           # after "-hexium." in its tag, so the tag keeps that shape.
           tag="v$VERSION-$SHORT"
           # The newest published release other than this one (a rerun's own).
-          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 30 \
+          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 30 \
             --json tagName -q '.[].tagName' | grep -vxF "$tag" | head -n 1 || true)
           python3 -I hexium/release-notes.py "$SHA" "$VERSION" "$HEX_VERSION" ${previous:+"$previous"} > notes.md
           cat notes.md

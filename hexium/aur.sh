@@ -4,15 +4,19 @@
 # tests it on Arch without secrets, then pushes it with the AUR key.
 #
 #   hexium/aur.sh stage <version> <tag> <x64 executable> <arm64 executable> <dir>
-#   hexium/aur.sh test <dir>   # makepkg and check the package (as a non-root user)
+#   hexium/aur.sh test <dir>   # makepkg both architectures and check them (non-root)
+#   hexium/aur.sh repo <dir> <out> <key>  # sign them into pacman repos out/<arch>
 #   hexium/aur.sh push <dir>   # needs AUR_SSH_PRIVATE_KEY
+#
+# The pacman repos (one per architecture, named hexium) are what the
+# Hexium Arch workflow publishes on the arch-x86_64 and arch-aarch64 releases.
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 package=hexium-bin
 icon_sizes='16 24 32 48 64 128 256 512'
 usage() {
-  echo "Usage: $0 stage <version> <tag> <x64 executable> <arm64 executable> <dir> | test <dir> | push <dir>" >&2
+  echo "Usage: $0 stage <version> <tag> <x64 executable> <arm64 executable> <dir> | test <dir> | repo <dir> <out> <key> | push <dir>" >&2
   exit 1
 }
 sha256_of() { sha256sum < "$1" | awk '{ print $1 }'; }
@@ -67,16 +71,44 @@ case "$mode" in
     ;;
   test)
     dir=$1
-    (cd "$dir" && makepkg --force --nodeps --noconfirm)
-    built=$(cd "$dir" && makepkg --packagelist)
-    test -f "$built"
-    for path in usr/bin/hex usr/lib/systemd/user/hex.service usr/share/applications/anomaly.hex.desktop; do
-      bsdtar -tf "$built" | grep -qx "$path"
+    # The package only repackages a prebuilt executable, so both
+    # architectures build here; aarch64 through a makepkg.conf naming it.
+    sed -e 's/^CARCH=.*/CARCH="aarch64"/' -e 's/^CHOST=.*/CHOST="aarch64-unknown-linux-gnu"/' \
+      /etc/makepkg.conf > "$dir/makepkg-aarch64.conf"
+    for carch in x86_64 aarch64; do
+      if [ "$carch" = x86_64 ]; then conf=/etc/makepkg.conf; else conf=$dir/makepkg-aarch64.conf; fi
+      (cd "$dir" && MAKEPKG_CONF=$conf makepkg --force --nodeps --noconfirm)
+      built=$(cd "$dir" && MAKEPKG_CONF=$conf makepkg --packagelist)
+      test -f "$built"
+      bsdtar -xOf "$built" .PKGINFO | grep -qx "arch = $carch"
+      for path in usr/bin/hex usr/lib/systemd/user/hex.service usr/share/applications/anomaly.hex.desktop; do
+        bsdtar -tf "$built" | grep -qx "$path"
+      done
+      for size in $icon_sizes; do
+        bsdtar -tf "$built" | grep -qx "usr/share/icons/hicolor/${size}x${size}/apps/anomaly.hex.png"
+      done
+      echo "$built"
     done
-    for size in $icon_sizes; do
-      bsdtar -tf "$built" | grep -qx "usr/share/icons/hicolor/${size}x${size}/apps/anomaly.hex.png"
+    ;;
+  repo)
+    [ $# -eq 3 ] || usage
+    dir=$1 out=$2 key=$3
+    for carch in x86_64 aarch64; do
+      mkdir -p "$out/$carch"
+      for built in "$dir"/$package-*-"$carch".pkg.tar.zst; do
+        cp "$built" "$out/$carch/"
+        gpg --batch --yes --detach-sign --no-armor --local-user "$key" "$out/$carch/$(basename "$built")"
+      done
+      (cd "$out/$carch" && repo-add --sign --key "$key" hexium.db.tar.gz $package-*.pkg.tar.zst)
+      # GitHub release assets can't be links: pacman reads hexium.db and
+      # hexium.files, so they are copies.
+      for name in db files; do
+        rm -f "$out/$carch/hexium.$name" "$out/$carch/hexium.$name.sig"
+        cp "$out/$carch/hexium.$name.tar.gz" "$out/$carch/hexium.$name"
+        cp "$out/$carch/hexium.$name.tar.gz.sig" "$out/$carch/hexium.$name.sig"
+      done
+      ls "$out/$carch"
     done
-    echo "$built"
     ;;
   push)
     dir=$(realpath "$1")
