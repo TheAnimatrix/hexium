@@ -1,0 +1,110 @@
+#!/bin/sh
+# Builds, tests and publishes the AUR package hexium-bin from a published
+# Hexium release (hexium/aur/PKGBUILD). The Hexium release workflow stages and
+# tests it on Arch without secrets, then pushes it with the AUR key.
+#
+#   hexium/aur.sh stage <version> <tag> <x64 executable> <arm64 executable> <dir>
+#   hexium/aur.sh test <dir>   # makepkg and check the package (as a non-root user)
+#   hexium/aur.sh push <dir>   # needs AUR_SSH_PRIVATE_KEY
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+package=hexium-bin
+icon_sizes='16 24 32 48 64 128 256 512'
+usage() {
+  echo "Usage: $0 stage <version> <tag> <x64 executable> <arm64 executable> <dir> | test <dir> | push <dir>" >&2
+  exit 1
+}
+sha256_of() { sha256sum < "$1" | awk '{ print $1 }'; }
+files() {
+  echo PKGBUILD .SRCINFO anomaly.hex.desktop hex.service LICENSE "$package.install"
+  for size in $icon_sizes; do echo "anomaly.hex-$size.png"; done
+}
+[ $# -ge 2 ] || usage
+mode=$1
+shift
+
+case "$mode" in
+  stage)
+    [ $# -eq 5 ] || usage
+    version=$1 tag=$2 x64=$3 arm64=$4 dir=$5
+    printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-hexium\.[0-9]+$'
+    printf '%s\n' "$tag" | grep -Eq "^v$version-[0-9a-f]{7}\$"
+    for executable in "$x64" "$arm64"; do
+      test "$(head -c 4 "$executable" | od -An -tx1 | tr -d ' ')" = 7f454c46
+    done
+    # pkgver may not contain hyphens: 3.7.0-hexium.36 is 3.7.0_hexium.36,
+    # which pacman orders by Hex's version, then the release number.
+    pkgver=$(printf '%s' "$version" | tr - _)
+    mkdir -p "$dir"
+    sed 's#@HEX_BIN@#/usr/bin/hex#g' "$root/packaging/anomaly.hex.desktop" > "$dir/anomaly.hex.desktop"
+    cp "$root/packaging/hex.service" "$root/hexium/aur/$package.install" "$root/LICENSE" "$dir/"
+    icon_sums=
+    for size in $icon_sizes; do
+      cp "$root/packaging/linux/icons/hicolor/${size}x${size}/apps/anomaly.hex.png" "$dir/anomaly.hex-$size.png"
+      icon_sums="$icon_sums '$(sha256_of "$dir/anomaly.hex-$size.png")'"
+    done
+    # makepkg uses a source already present under its file name, so `test`
+    # downloads nothing.
+    cp "$x64" "$dir/hexium-$version-linux-x64"
+    cp "$arm64" "$dir/hexium-$version-linux-arm64"
+    sed -e "s/@PKGVER@/$pkgver/" \
+      -e "s/@VERSION@/$version/g" \
+      -e "s/@TAG@/$tag/" \
+      -e "s/@SHA256_X64@/$(sha256_of "$x64")/" \
+      -e "s/@SHA256_ARM64@/$(sha256_of "$arm64")/" \
+      -e "s/@DESKTOP_SHA256@/$(sha256_of "$dir/anomaly.hex.desktop")/" \
+      -e "s/@SERVICE_SHA256@/$(sha256_of "$dir/hex.service")/" \
+      -e "s/@LICENSE_SHA256@/$(sha256_of "$dir/LICENSE")/" \
+      -e "s/@ICON_SHA256S@/${icon_sums# }/" \
+      "$root/hexium/aur/PKGBUILD" > "$dir/PKGBUILD"
+    if grep -q '@[A-Z0-9_]*@' "$dir/PKGBUILD"; then
+      echo "PKGBUILD has an unfilled placeholder." >&2
+      exit 1
+    fi
+    (cd "$dir" && makepkg --printsrcinfo > .SRCINFO)
+    echo "$dir"
+    ;;
+  test)
+    dir=$1
+    (cd "$dir" && makepkg --force --nodeps --noconfirm)
+    built=$(cd "$dir" && makepkg --packagelist)
+    test -f "$built"
+    for path in usr/bin/hex usr/lib/systemd/user/hex.service usr/share/applications/anomaly.hex.desktop; do
+      bsdtar -tf "$built" | grep -qx "$path"
+    done
+    for size in $icon_sizes; do
+      bsdtar -tf "$built" | grep -qx "usr/share/icons/hicolor/${size}x${size}/apps/anomaly.hex.png"
+    done
+    echo "$built"
+    ;;
+  push)
+    dir=$(realpath "$1")
+    : "${AUR_SSH_PRIVATE_KEY:?Set AUR_SSH_PRIVATE_KEY to the AUR SSH private key}"
+    for file in $(files); do
+      [ -f "$dir/$file" ] || { echo "The staged package lacks $file." >&2; exit 1; }
+    done
+    temporary=$(mktemp -d)
+    trap 'rm -rf "$temporary"' EXIT
+    (umask 077 && printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > "$temporary/key")
+    # aur.archlinux.org's published ED25519 host key.
+    echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' > "$temporary/known_hosts"
+    export GIT_SSH_COMMAND="ssh -i $temporary/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$temporary/known_hosts -o StrictHostKeyChecking=yes"
+    # Cloning a package nobody owns yet gives an empty repository; the
+    # first push creates it on the AUR.
+    git clone -q "ssh://aur@aur.archlinux.org/$package.git" "$temporary/aur"
+    for file in $(files); do cp "$dir/$file" "$temporary/aur/$file"; done
+    cd "$temporary/aur"
+    git add $(files)
+    if git diff --cached --quiet; then
+      echo "The AUR already has this $package." >&2
+      exit 0
+    fi
+    version=$(sed -n 's/^pkgver=//p' PKGBUILD)
+    git -c user.name='Hexium release' -c user.email='hexium@users.noreply.github.com' \
+      commit -qm "Update to $version"
+    git push -q origin HEAD:master
+    echo "https://aur.archlinux.org/packages/$package"
+    ;;
+  *) usage ;;
+esac

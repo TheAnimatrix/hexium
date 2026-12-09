@@ -36,6 +36,11 @@ Grab the latest build from [Releases](https://github.com/TheAnimatrix/hexium/rel
 Macs, or the Linux executable, `.deb` or `.rpm`. Builds are unsigned, so
 Windows SmartScreen and macOS Gatekeeper will ask once.
 
+On Arch Linux and its relatives (CachyOS, EndeavourOS, Manjaro), install
+[`hexium-bin`](https://aur.archlinux.org/packages/hexium-bin) from the AUR,
+for example with `yay -S hexium-bin`. It installs `/usr/bin/hex` and replaces
+`hex-bin`; your AUR helper updates it.
+
 **Help wanted: code signing.** Hexium needs a Windows code-signing
 certificate (or a sponsor such as SignPath Foundation) and an Apple Developer
 ID to ship signed builds. If you can help, please open an issue.

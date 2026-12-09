@@ -1,0 +1,5 @@
+post_install() {
+  echo 'Open Hexium from your launcher or run `hex`; the first run downloads a speech model.'
+  echo 'Start Hexium at login: systemctl --user enable hex.service'
+  echo 'Updates come from your AUR helper (yay -Syu); Hexium never replaces this package itself.'
+}
