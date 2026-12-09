@@ -70,7 +70,7 @@ case "$mode" in
     echo "$dir"
     ;;
   test)
-    dir=$1
+    dir=$(realpath "$1")
     # The package only repackages a prebuilt executable, so both
     # architectures build here; aarch64 through a makepkg.conf naming it.
     sed -e 's/^CARCH=.*/CARCH="aarch64"/' -e 's/^CHOST=.*/CHOST="aarch64-unknown-linux-gnu"/' \
