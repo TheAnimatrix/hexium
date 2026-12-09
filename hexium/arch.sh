@@ -1,7 +1,8 @@
 #!/bin/sh
-# Builds, tests and publishes the AUR package hexium-bin from a published
-# Hexium release (hexium/arch/PKGBUILD). The Hexium release workflow stages and
-# tests it on Arch without secrets, then pushes it with the AUR key.
+# Builds, tests and publishes the Arch package hexium-bin (a pacman package
+# from hexium/arch/PKGBUILD) from a published Hexium release. The Hexium Arch
+# workflow stages and tests it on Arch without secrets, then signs it into
+# Hexium's pacman repositories and pushes its PKGBUILD to the AUR.
 #
 #   hexium/arch.sh stage <version> <tag> <x64 executable> <arm64 executable> <dir>
 #   hexium/arch.sh test <dir>   # makepkg both architectures and check them (non-root)
