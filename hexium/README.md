@@ -31,7 +31,7 @@ the newest upstream, tests it, and ships it.
 | no assistant integration | one switch in `app_paths.rs` plus hidden UI and docs |
 | update in the app | Hex's updater (`src/updater*`) reads Hexium's releases: manifest URL, one channel, no Anomaly signature, Hexium's names |
 | say Hexium in the UI | `src/hexium_brand.rs`, one call in `desktop::i18n::tr`; on Linux also the desktop entries (`packaging/anomaly.hex.desktop`, `linux/portal.rs`, `linux/login_item.rs`) and the tray title (`linux/tray.rs`) |
-| Arch package | `hexium-bin` from each release, in a signed pacman repository (the `arch-x86_64` and `arch-aarch64` prereleases) and on the AUR: `hexium/aur.sh`, `hexium/aur/`, `.github/workflows/hexium-arch.yml` |
+| Arch package | `hexium-bin` from each release, in a signed pacman repository (the `arch-x86_64` and `arch-aarch64` prereleases) and on the AUR: `hexium/arch.sh`, `hexium/arch/`, `.github/workflows/hexium-arch.yml` |
 | sync and checks | `hexium/sync.sh`, `hexium/forks`, `hexium/scrub-docs.py`, `hexium/check-tests.sh`, `hexium/expected-failures`, `.github/workflows/hexium-{sync,check}.yml` |
 
 ## The sync

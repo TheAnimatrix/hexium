@@ -42,7 +42,7 @@ On Arch and its relatives (CachyOS, EndeavourOS, Manjaro), add Hexium's
 signed pacman repository once, then `pacman -Syu` keeps Hexium updated:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/TheAnimatrix/hexium/dev/hexium/aur/hexium-repo.asc | sudo pacman-key --add -
+curl -fsSL https://raw.githubusercontent.com/TheAnimatrix/hexium/dev/hexium/arch/hexium-repo.asc | sudo pacman-key --add -
 sudo pacman-key --lsign-key C203C8A7DB3177C796A53501C42E49B986F1342B
 printf '\n[hexium]\nServer = https://github.com/TheAnimatrix/hexium/releases/download/arch-x86_64\n' | sudo tee -a /etc/pacman.conf
 sudo pacman -Syu hexium-bin

@@ -1,11 +1,11 @@
 name: Hexium Arch
 
 # Publishes Hexium's newest release for Arch Linux once Hexium release
-# finishes, as the package hexium-bin (hexium/aur.sh, hexium/aur/PKGBUILD):
+# finishes, as the package hexium-bin (hexium/arch.sh, hexium/arch/PKGBUILD):
 #
 # - a signed pacman repository named hexium, one per architecture, on the
 #   prereleases arch-x86_64 and arch-aarch64 (signed with the
-#   PACMAN_SIGNING_KEY secret, whose public key is hexium/aur/hexium-repo.asc);
+#   PACMAN_SIGNING_KEY secret, whose public key is hexium/arch/hexium-repo.asc);
 # - the AUR, with the AUR_SSH_PRIVATE_KEY secret.
 #
 # The packages are built and installed on Arch without secrets; each publish
@@ -18,8 +18,8 @@ on:
     types: [completed]
   pull_request:
     paths:
-      - hexium/aur.sh
-      - hexium/aur/**
+      - hexium/arch.sh
+      - hexium/arch/**
       - .github/workflows/hexium-arch.yml
   workflow_dispatch:
 
@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # hexium/aur/hexium-repo.asc
+  # hexium/arch/hexium-repo.asc
   SIGNING_KEY_FINGERPRINT: C203C8A7DB3177C796A53501C42E49B986F1342B
 
 jobs:
@@ -74,7 +74,7 @@ jobs:
               "https://github.com/$REPOSITORY/releases/download/$TAG/hexium-$VERSION-linux-$arch"
           done
           chown -R builder in
-          su builder -c "hexium/aur.sh stage '$VERSION' '$TAG' in/hexium-$VERSION-linux-x64 in/hexium-$VERSION-linux-arm64 stage && hexium/aur.sh test stage"
+          su builder -c "hexium/arch.sh stage '$VERSION' '$TAG' in/hexium-$VERSION-linux-x64 in/hexium-$VERSION-linux-arm64 stage && hexium/arch.sh test stage"
           pacman -Sy --noconfirm && pacman -U --noconfirm stage/hexium-bin-*-x86_64.pkg.tar.zst
           test "$(pacman -Qqo /usr/bin/hex)" = hexium-bin
           # The AUR repository holds only the package's files, not the
@@ -87,7 +87,7 @@ jobs:
           export GNUPGHOME=$(mktemp -d)
           gpg -q --batch --passphrase '' --quick-gen-key 'Hexium test <test@invalid>' ed25519 sign 1d
           key=$(gpg --list-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
-          hexium/aur.sh repo packages "$RUNNER_TEMP/repo" "$key"
+          hexium/arch.sh repo packages "$RUNNER_TEMP/repo" "$key"
           for carch in x86_64 aarch64; do
             for f in hexium.db hexium.files $(cd "$RUNNER_TEMP/repo/$carch" && ls hexium-bin-*.pkg.tar.zst); do
               gpg --batch --verify "$RUNNER_TEMP/repo/$carch/$f.sig" "$RUNNER_TEMP/repo/$carch/$f"
@@ -136,7 +136,7 @@ jobs:
           pacman -Sy --noconfirm --needed github-cli
           export GNUPGHOME=$(mktemp -d)
           printf '%s\n' "$PACMAN_SIGNING_KEY" | gpg --batch --import
-          hexium/aur.sh repo packages repo "$SIGNING_KEY_FINGERPRINT"
+          hexium/arch.sh repo packages repo "$SIGNING_KEY_FINGERPRINT"
           for carch in x86_64 aarch64; do
             tag=arch-$carch
             # A prerelease is never the latest release, which the updater
@@ -155,7 +155,7 @@ jobs:
                 sleep $((attempt * 10))
               done
             done
-            gh release upload "$tag" hexium/aur/hexium-repo.asc --clobber --repo "$REPOSITORY"
+            gh release upload "$tag" hexium/arch/hexium-repo.asc --clobber --repo "$REPOSITORY"
             gh release view "$tag" --repo "$REPOSITORY" --json assets -q '.assets[].name' \
               | grep -E '^hexium-bin-.*\.pkg\.tar\.zst(\.sig)?$' | grep -vxF -e "$current" -e "$current.sig" \
               | while read -r stale; do gh release delete-asset "$tag" "$stale" --repo "$REPOSITORY" -y; done
@@ -182,4 +182,4 @@ jobs:
             echo "::warning::AUR_SSH_PRIVATE_KEY is not set, so hexium-bin ${{ needs.stage.outputs.version }} was not pushed."
             exit 0
           fi
-          hexium/aur.sh push aur
+          hexium/arch.sh push aur

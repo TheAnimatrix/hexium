@@ -1,12 +1,12 @@
 #!/bin/sh
 # Builds, tests and publishes the AUR package hexium-bin from a published
-# Hexium release (hexium/aur/PKGBUILD). The Hexium release workflow stages and
+# Hexium release (hexium/arch/PKGBUILD). The Hexium release workflow stages and
 # tests it on Arch without secrets, then pushes it with the AUR key.
 #
-#   hexium/aur.sh stage <version> <tag> <x64 executable> <arm64 executable> <dir>
-#   hexium/aur.sh test <dir>   # makepkg both architectures and check them (non-root)
-#   hexium/aur.sh repo <dir> <out> <key>  # sign them into pacman repos out/<arch>
-#   hexium/aur.sh push <dir>   # needs AUR_SSH_PRIVATE_KEY
+#   hexium/arch.sh stage <version> <tag> <x64 executable> <arm64 executable> <dir>
+#   hexium/arch.sh test <dir>   # makepkg both architectures and check them (non-root)
+#   hexium/arch.sh repo <dir> <out> <key>  # sign them into pacman repos out/<arch>
+#   hexium/arch.sh push <dir>   # needs AUR_SSH_PRIVATE_KEY
 #
 # The pacman repos (one per architecture, named hexium) are what the
 # Hexium Arch workflow publishes on the arch-x86_64 and arch-aarch64 releases.
@@ -42,7 +42,7 @@ case "$mode" in
     pkgver=$(printf '%s' "$version" | tr - _)
     mkdir -p "$dir"
     sed 's#@HEX_BIN@#/usr/bin/hex#g' "$root/packaging/anomaly.hex.desktop" > "$dir/anomaly.hex.desktop"
-    cp "$root/packaging/hex.service" "$root/hexium/aur/$package.install" "$root/LICENSE" "$dir/"
+    cp "$root/packaging/hex.service" "$root/hexium/arch/$package.install" "$root/LICENSE" "$dir/"
     icon_sums=
     for size in $icon_sizes; do
       cp "$root/packaging/linux/icons/hicolor/${size}x${size}/apps/anomaly.hex.png" "$dir/anomaly.hex-$size.png"
@@ -61,7 +61,7 @@ case "$mode" in
       -e "s/@SERVICE_SHA256@/$(sha256_of "$dir/hex.service")/" \
       -e "s/@LICENSE_SHA256@/$(sha256_of "$dir/LICENSE")/" \
       -e "s/@ICON_SHA256S@/${icon_sums# }/" \
-      "$root/hexium/aur/PKGBUILD" > "$dir/PKGBUILD"
+      "$root/hexium/arch/PKGBUILD" > "$dir/PKGBUILD"
     if grep -q '@[A-Z0-9_]*@' "$dir/PKGBUILD"; then
       echo "PKGBUILD has an unfilled placeholder." >&2
       exit 1
