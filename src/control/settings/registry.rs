@@ -605,6 +605,11 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: the Local transcription picker shows each model's raw error rate (WER or CER), benchmark, source, and conditions",
     ),
     key(
+        "labs.tinyasr",
+        Kind::Bool,
+        "Labs: offer TinyASR language packs for offline CPU dictation",
+    ),
+    key(
         "labs.parakeet_ultra",
         Kind::Bool,
         "Labs: Parakeet Ultra, Moondream's post-trained Parakeet v3, in the Local transcription picker; stays on while it is the dictation model",

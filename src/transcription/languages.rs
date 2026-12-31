@@ -114,6 +114,7 @@ pub(crate) const OTHER_LANGUAGES: &[(&str, &str)] = &[
     ("tl", "Tagalog"),
     ("mg", "Malagasy"),
     ("as", "Assamese"),
+    ("or", "Odia"),
     ("tt", "Tatar"),
     ("haw", "Hawaiian"),
     ("ln", "Lingala"),

@@ -894,6 +894,7 @@ pub fn model_selection(
     let labs = ModelLabs {
         k_quants: crate::labs::k_quant_models(),
         parakeet_ultra: crate::labs::parakeet_ultra(),
+        tinyasr: crate::labs::tinyasr(),
     };
     model_selection_where(settings, model, language, labs)
 }
@@ -911,6 +912,7 @@ pub fn model_selection_in(
     let labs = ModelLabs {
         k_quants: Feature::KQuantModels.enabled_under(settings, policy),
         parakeet_ultra: Feature::ParakeetUltra.enabled_under(settings, policy),
+        tinyasr: Feature::TinyAsr.enabled_under(settings, policy),
     };
     model_selection_where(settings, model, language, labs)
 }
@@ -922,6 +924,7 @@ struct ModelLabs {
     k_quants: bool,
     /// Labs › Parakeet Ultra.
     parakeet_ultra: bool,
+    tinyasr: bool,
 }
 
 /// [`model_selection`] against `labs` rather than this process's Labs
@@ -976,6 +979,12 @@ fn model_selection_where(
             ));
         }
     }
+    if matches!(parsed, Some(TranscriptionModelId::TinyAsr(_))) && !labs.tinyasr {
+        return Err(ControlError::new(
+            "model-unavailable",
+            "Turn on Labs › TinyASR with `hex labs on tinyasr`",
+        ));
+    }
     if parsed == Some(TranscriptionModelId::ParakeetUltra) && !labs.parakeet_ultra {
         return Err(ControlError::new(
             "model-unavailable",
@@ -1001,7 +1010,7 @@ fn model_selection_where(
     let id = parsed
         .filter(|id| {
             let definition = crate::transcription::models::definition(*id);
-            definition.available_where(k_quants, labs.parakeet_ultra)
+            definition.available_where(k_quants, labs.parakeet_ultra, labs.tinyasr)
         })
         .ok_or_else(|| {
             ControlError::new(
@@ -1017,17 +1026,18 @@ fn model_selection_where(
     }
     let definition = crate::transcription::models::definition(id);
     let ultra = labs.parakeet_ultra;
-    crate::transcription::models::validate_where(&selection, k_quants, ultra).map_err(|error| {
-        let supported = if definition.languages.contains(&"*") {
-            "any language code Hex knows (en, de, fr, ja, …)".to_owned()
-        } else {
-            definition.languages.join(", ")
-        };
-        ControlError::new(
-            "invalid-value",
-            format!("{error}; {} supports {supported}", definition.name),
-        )
-    })?;
+    crate::transcription::models::validate_where(&selection, k_quants, ultra, labs.tinyasr)
+        .map_err(|error| {
+            let supported = if definition.languages.contains(&"*") {
+                "any language code Hex knows (en, de, fr, ja, …)".to_owned()
+            } else {
+                definition.languages.join(", ")
+            };
+            ControlError::new(
+                "invalid-value",
+                format!("{error}; {} supports {supported}", definition.name),
+            )
+        })?;
     Ok(selection)
 }
 
@@ -1179,6 +1189,7 @@ mod tests {
         let labs = |k_quants| ModelLabs {
             k_quants,
             parakeet_ultra: false,
+            tinyasr: false,
         };
         let error = model_selection_where(&settings, k_quant.as_str(), Some("en"), labs(false))
             .unwrap_err();

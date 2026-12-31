@@ -281,7 +281,7 @@ impl DictationWorker {
         // the first dictation reloads it, so memory stays free until then.
         // Apple Speech holds no model of Hex's and stays loaded.
         let parked = crate::labs::unload_idle().is_some()
-            && validate(&selection).is_ok_and(|definition| definition.runtime.is_gguf());
+            && validate(&selection).is_ok_and(|definition| definition.runtime.is_file_based());
         let engine = if parked {
             TranscriptionEngine::start_parked(selection)
         } else {

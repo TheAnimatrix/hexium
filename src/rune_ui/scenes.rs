@@ -300,6 +300,10 @@ pub(super) const SCENES: &[Scene] = &[
         *ui = portal_fixture();
         picker::parakeet_ultra_fixture(ui);
     }),
+    ("picker-tinyasr", |ui| {
+        *ui = portal_fixture();
+        picker::tinyasr_fixture(ui);
+    }),
     // Every model, with the full list's Add model file….
     ("picker-custom-models", |ui| {
         *ui = portal_fixture();
@@ -932,6 +936,11 @@ pub(super) const SCENES: &[Scene] = &[
     ("mac-labs-category", |ui| {
         labs_with_some_on(ui);
         ui.lab_store.group = Some(crate::labs::Group::Shortcuts);
+    }),
+    ("mac-labs-tinyasr", |ui| {
+        *ui = mac_fixture();
+        ui.labs_open = true;
+        ui.lab_store.search = rune::TextEdit::new("tinyasr".to_string());
     }),
     ("mac-labs-search", |ui| {
         labs_with_some_on(ui);

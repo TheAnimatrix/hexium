@@ -87,12 +87,12 @@ let
       hash = "sha256-MJJiug3LfbKsuHcL2+LJk95+j5kk/MWzb5ihdBlHLmE=";
     };
     "rune-0.0.1" = {
-      rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260";
-      hash = "sha256-MvHOB1CsrDA6Qbudf8ZREz7vEhJI5f58T+sSyU40Q0w=";
+      rev = "d49d9f5cec588523c297ea769abe6b5568aaa7d1";
+      hash = "sha256-B53w++o36uAbGaFStEPIQVat+kJUl7V+QIcZ8D6gsC0=";
     };
     "transcribe-cpp-sys-0.6.0" = {
-      rev = "5c01a045f55ba0068b61f1a82a2628aa7bf8919f";
-      hash = "sha256-11D+LltxUsXIrbCZvsOxXbS7KfofIHzMWvbCDxHpMks=";
+      rev = "518a2c724ffbdd09a3fd69baa5c81657997ea621";
+      hash = "sha256-gLjH/9M3pIus4mD48lEbSXfvkSZur3TcKJTmJYZCJLk=";
     };
   };
   # The vendor tree names every Git crate `<name>-<version>`, so the rune
@@ -113,6 +113,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
       ../.cargo
       ../build.rs
       ../crates
+      ../vendor/tinyasr
       ../src
       ../tests
       ../native

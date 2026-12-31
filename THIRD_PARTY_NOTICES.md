@@ -8,6 +8,19 @@ weights, renaming and re-laying-out tensors, and stores them at reduced numeric
 precision (Q8_0, Q5_0, or F32 where noted); no model was retrained or fine-tuned
 by Hex. Hex downloads every model on demand and does not ship the weights.
 
+## TinyASR
+
+Hexium builds the Rust library from [TinyASR](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84)
+under the [Apache License 2.0](vendor/tinyasr/LICENSE). The source in
+`vendor/tinyasr` is formatted with rustfmt. The NUL-terminated language code
+in `src/model.rs` is built only for the optional C API. The optional TinyPar
+tests use a relative path for their model fixture.
+
+TinyASR and TinyLID weights from Telegram Messenger are licensed under Apache 2.0.
+[Silero VAD](https://github.com/snakers4/silero-vad) is MIT licensed.
+Hexium downloads these files on demand from
+https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239
+
 ## Parakeet Ultra
 
 Parakeet Ultra by Moondream, based on NVIDIA Parakeet TDT 0.6B v3. GGUF

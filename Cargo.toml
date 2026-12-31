@@ -15,7 +15,7 @@ repository = "https://github.com/anomalyco/hex"
 # defeat `exclude`.
 [workspace]
 members = ["crates/console", "crates/router"]
-exclude = ["crates/capture", "crates/capture-core"]
+exclude = ["crates/capture", "crates/capture-core", "vendor/tinyasr"]
 
 [[test]]
 name = "keyboard_layout"
@@ -34,6 +34,10 @@ onnx-benchmark = ["dep:transcribe-rs"]
 # function names and file:line in backtraces; dependencies carry none.
 [profile.dev]
 debug = "line-tables-only"
+
+# Keep the CPU recognizer fast enough for interactive dictation in dev builds.
+[profile.dev.package.tinyasr]
+opt-level = 3
 
 [profile.dev.package."*"]
 debug = false
@@ -85,6 +89,7 @@ ferrous-opencc = "0.4.0"
 # Inflates the cleanup tagger's model archive (`dictation/cleanup/archive.rs`).
 # Already in Cargo.lock through `png`, so it adds no crate.
 flate2 = "1.1.10"
+tinyasr = { path = "vendor/tinyasr" }
 fs2 = "0.4.3"
 getrandom = "0.4.3"
 hound = "3.5.1"

@@ -4,6 +4,10 @@
 
 #[rustfmt::skip]
 pub(super) const FRENCH: &[(&str, &str)] = &[
+    ("TinyASR", "TinyASR"),
+    ("Add small offline speech packs for 12 Indian languages and more to the model list", "Ajouter à la liste des modèles de petits packs vocaux hors ligne pour 12 langues indiennes et d’autres langues"),
+    ("Small language pack for offline dictation on the CPU", "Petit pack de langue pour dicter hors ligne sur le processeur"),
+    ("{model} needs Labs › TinyASR, so Hex uses {fallback} until you turn it on or choose another model", "{model} nécessite Labs › TinyASR, Hex utilise donc {fallback} jusqu'à ce que vous l'activiez ou choisissiez un autre modèle"),
     ("27 Indian languages, with English mixed in as you speak it", "27 langues indiennes, avec l'anglais mêlé comme vous le parlez"),
     ("Learn from your fixes", "Apprendre de vos corrections"),
     ("Correct a misheard word once and Hexium spells it your way from then on", "Corrigez une fois un mot mal entendu et Hexium l'écrira ainsi ensuite"),
@@ -18,6 +22,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
+    ("TinyASR", "TinyASR"),
+    ("Add small offline speech packs for 12 Indian languages and more to the model list", "Adicione à lista de modelos pequenos pacotes de voz offline para 12 idiomas indianos e outros idiomas"),
+    ("Small language pack for offline dictation on the CPU", "Pacote de idioma pequeno para ditar offline na CPU"),
+    ("{model} needs Labs › TinyASR, so Hex uses {fallback} until you turn it on or choose another model", "{model} precisa de Labs › TinyASR, então o Hex usa {fallback} até você ativá-lo ou escolher outro modelo"),
     ("27 Indian languages, with English mixed in as you speak it", "27 idiomas indianos, com inglês misturado do jeito que você fala"),
     ("Learn from your fixes", "Aprender com suas correções"),
     ("Correct a misheard word once and Hexium spells it your way from then on", "Corrija uma vez uma palavra mal ouvida e o Hexium passa a escrevê-la assim"),
@@ -32,6 +40,10 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
+    ("TinyASR", "TinyASR"),
+    ("Add small offline speech packs for 12 Indian languages and more to the model list", "Добавить в список моделей небольшие офлайн-пакеты для 12 индийских и других языков"),
+    ("Small language pack for offline dictation on the CPU", "Небольшой языковой пакет для диктовки на процессоре без интернета"),
+    ("{model} needs Labs › TinyASR, so Hex uses {fallback} until you turn it on or choose another model", "{model} требует Лаборатория › TinyASR, поэтому Hex использует {fallback}, пока вы её не включите или не выберете другую модель"),
     ("Edit each mode's apps and corrections in a Modes pane", "Изменяйте приложения и исправления каждого режима на панели «Режимы»"),
     ("27 Indian languages, with English mixed in as you speak it", "27 индийских языков, с английским вперемешку, как вы говорите"),
     ("Learn from your fixes", "Учиться на ваших исправлениях"),

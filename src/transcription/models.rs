@@ -51,6 +51,7 @@ pub enum TranscriptionModelId {
     KbWhisperMedium,
     GraniteSpeech5,
     IndicTranscribeFlex,
+    TinyAsr(super::tiny_asr::Pack),
     AppleSpeech,
     Custom(CustomModelId),
 }
@@ -93,6 +94,7 @@ impl TranscriptionModelId {
             Self::KbWhisperMedium => "kb_whisper_medium",
             Self::GraniteSpeech5 => "granite_speech_5",
             Self::IndicTranscribeFlex => "indic_transcribe_flex",
+            Self::TinyAsr(pack) => pack.id(),
             Self::AppleSpeech => "apple_speech",
             Self::Custom(id) => id.as_str(),
         }
@@ -102,11 +104,14 @@ impl TranscriptionModelId {
         matches!(self, Self::Custom(_))
     }
 
-    /// A model behind its own Labs toggle: an import, or Parakeet Ultra. A
+    /// An import or a catalog model behind a Labs toggle. A
     /// saved choice of one stays saved while it can't run, and the listener
     /// runs a fallback (`custom_models::runnable`).
     pub const fn is_labs_gated(self) -> bool {
-        matches!(self, Self::Custom(_) | Self::ParakeetUltra)
+        matches!(
+            self,
+            Self::Custom(_) | Self::ParakeetUltra | Self::TinyAsr(_)
+        )
     }
 }
 
@@ -138,8 +143,9 @@ impl FromStr for TranscriptionModelId {
             "granite_speech_5" => Ok(Self::GraniteSpeech5),
             "indic_transcribe_flex" => Ok(Self::IndicTranscribeFlex),
             "apple_speech" => Ok(Self::AppleSpeech),
-            _ => CustomModelId::parse(value)
-                .map(Self::Custom)
+            _ => super::tiny_asr::Pack::parse(value)
+                .map(Self::TinyAsr)
+                .or_else(|| CustomModelId::parse(value).map(Self::Custom))
                 .ok_or_else(|| eyre!("unknown transcription model: {value}")),
         }
     }
@@ -254,6 +260,7 @@ pub(crate) fn choices_for_runtime(language: &str) -> Vec<ModelChoice> {
         WhisperLargeV3Turbo,
     };
     let choices: &[(TranscriptionModelId, Recommendation)] = match language {
+        "or" => &[],
         AUTO_LANGUAGE => &[(WhisperLargeV3Turbo, Recommended), (Qwen3Asr06B, Fastest)],
         "en" => &[
             (ParakeetUnifiedEnglish, Recommended),
@@ -398,6 +405,9 @@ pub(crate) fn known_language(language: &str) -> Option<&'static str> {
 /// import with a known language, kept while it is missing, changed, or off
 /// so the choice survives until it is fixed ([`super::custom_models::runnable`]).
 pub fn validate_saved(selection: &TranscriptionSelection) -> Result<()> {
+    if matches!(selection.model, TranscriptionModelId::TinyAsr(_)) {
+        return validate_where(selection, false, false, true).map(drop);
+    }
     if selection.model.is_labs_gated() {
         if !is_known_language(&selection.language) {
             bail!("unsupported transcription language: {}", selection.language);
@@ -412,22 +422,24 @@ pub fn validate(selection: &TranscriptionSelection) -> Result<ModelRef> {
         selection,
         crate::labs::k_quant_models(),
         crate::labs::parakeet_ultra(),
+        crate::labs::tinyasr(),
     )
 }
 
-/// [`validate`] against `k_quants` and `parakeet_ultra` rather than this
+/// [`validate`] against the supplied model settings instead of this
 /// process's Labs switches, so a test or `hex settings apply` can decide
 /// them from settings.
 pub(crate) fn validate_where(
     selection: &TranscriptionSelection,
     k_quants: bool,
     parakeet_ultra: bool,
+    tinyasr: bool,
 ) -> Result<ModelRef> {
     if !is_known_language(&selection.language) {
         bail!("unsupported transcription language: {}", selection.language);
     }
     let model = definition(selection.model);
-    if !model.available_where(k_quants, parakeet_ultra) {
+    if !model.available_where(k_quants, parakeet_ultra, tinyasr) {
         bail!("{} is unavailable", model.name);
     }
     if !model.supports_language(&selection.language) {
@@ -478,13 +490,14 @@ pub fn max_audio_chunk_samples(architecture: &str, max_audio_ms: i64) -> Option<
 }
 
 pub fn model_path(model: &ModelDefinition) -> Result<PathBuf> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
+    let Some(artifact) = model.runtime.artifact() else {
         bail!("{} is managed by macOS and has no model path", model.name);
     };
     let managed = models_dir()?.join(artifact.local_name());
     // A catalog model another app downloaded (one already in use, or an
     // exact match the last scan found), used where it is.
-    if !model.id.is_custom()
+    if matches!(model.runtime, ModelRuntime::Gguf(_))
+        && !model.id.is_custom()
         && !managed.exists()
         && let Some(found) = super::found_models::catalog_candidate(model)
     {
@@ -508,6 +521,13 @@ pub fn is_installed(model: &ModelDefinition, language: &str) -> bool {
     #[cfg(not(target_os = "macos"))]
     let _ = language;
     match &model.runtime {
+        ModelRuntime::TinyAsr(artifact) => models_dir().is_ok_and(|dir| {
+            std::iter::once(artifact)
+                .chain(super::tiny_asr::dependencies(model))
+                .all(|file| {
+                    fs::metadata(dir.join(file.local_name())).is_ok_and(|m| m.len() == file.bytes)
+                })
+        }),
         ModelRuntime::Gguf(artifact) => model_path(model)
             .and_then(|path| Ok(fs::metadata(path)?.len() == artifact.bytes))
             .unwrap_or(false),
@@ -529,6 +549,9 @@ pub fn is_verified(model: &ModelDefinition) -> bool {
         return super::found_models::catalog_verified(model);
     }
     verification_receipt_matches(&path, model)
+        && super::tiny_asr::dependencies(model)
+            .iter()
+            .all(|file| artifact_receipt_matches(&path.with_file_name(file.local_name()), file))
 }
 
 pub use super::readiness::{is_ready, needs_check};
@@ -542,6 +565,14 @@ pub fn verify_installed(model: &ModelDefinition, canceled: &AtomicBool) -> Resul
     // Receipts for found files live with Hex, never beside the file.
     if in_place(&path) {
         return super::found_models::adopt_catalog(model, &path, canceled);
+    }
+    for file in super::tiny_asr::dependencies(model) {
+        let dependency = path.with_file_name(file.local_name());
+        let _lock = lock_downloads(path.parent().expect("model directory"), canceled, || {})?;
+        if !artifact_receipt_matches(&dependency, file) {
+            verify_artifact(&dependency, file, file.local_name(), canceled)?;
+            write_artifact_receipt(&dependency, file)?;
+        }
     }
     verify_installed_at(&path, model, canceled)?;
     Ok(path)
@@ -572,7 +603,7 @@ pub fn remove_installed(model: &ModelDefinition) -> Result<()> {
     if let TranscriptionModelId::Custom(id) = model.id {
         return super::custom_models::remove(id);
     }
-    if !model.runtime.is_gguf() {
+    if !model.runtime.is_file_based() {
         bail!("{} is managed by macOS and cannot be deleted", model.name);
     }
     let path = model_path(model)?;
@@ -690,7 +721,7 @@ fn lock_downloads(directory: &Path, canceled: &AtomicBool, waiting: impl Fn()) -
 }
 
 fn verification_receipt_matches(path: &Path, model: &ModelDefinition) -> bool {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
+    let Some(artifact) = model.runtime.artifact() else {
         return false;
     };
     artifact_receipt_matches(path, artifact)
@@ -732,9 +763,16 @@ pub fn download_with_stage_progress(
     downloaded_bytes: &AtomicU64,
     stage: &AtomicU8,
 ) -> Result<PathBuf> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
+    let Some(artifact) = model.runtime.artifact() else {
         bail!("{} is installed and managed by macOS", model.name);
     };
+    let dependencies = super::tiny_asr::dependencies(model);
+    if matches!(model.runtime, ModelRuntime::TinyAsr(_)) && !model.available() {
+        bail!("TinyASR is disabled in Labs");
+    }
+    for file in dependencies {
+        download_artifact(file, file.local_name(), canceled, &AtomicU64::new(0), stage)?;
+    }
     // An import has nothing to download: Hex checks its own copy. A catalog
     // model another app already downloaded is checked and used where it is.
     let path = if model.id.is_custom() || model_path(model).is_ok_and(|path| in_place(&path)) {
@@ -745,6 +783,12 @@ pub fn download_with_stage_progress(
     } else {
         download_artifact(artifact, &model.name, canceled, downloaded_bytes, stage)?
     };
+    if !dependencies.is_empty() {
+        downloaded_bytes.store(
+            model.download_bytes().unwrap_or(artifact.bytes),
+            Ordering::Relaxed,
+        );
+    }
     // In the background, so an installed model activates at once even
     // offline. Until the detector lands, dictation and meetings keep their
     // level-only silence handling.
@@ -1018,7 +1062,7 @@ pub(crate) fn sha256_hex(path: &Path, canceled: Option<&AtomicBool>) -> Result<S
 }
 
 pub(crate) fn write_verification_receipt(path: &Path, model: &ModelDefinition) -> Result<()> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
+    let Some(artifact) = model.runtime.artifact() else {
         bail!("{} has no artifact verification receipt", model.name);
     };
     write_artifact_receipt(path, artifact)
@@ -1052,7 +1096,7 @@ fn verify_file_with_cancel(
     model: &ModelDefinition,
     canceled: &AtomicBool,
 ) -> Result<()> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
+    let Some(artifact) = model.runtime.artifact() else {
         bail!("{} has no artifact to verify", model.name);
     };
     verify_artifact(path, artifact, &model.name, canceled)
@@ -1433,10 +1477,7 @@ mod tests {
         let mut stored = std::collections::HashMap::new();
         let artifacts = MODELS
             .iter()
-            .filter_map(|model| match &model.runtime {
-                ModelRuntime::Gguf(artifact) => Some(artifact.as_ref()),
-                ModelRuntime::AppleSpeech => None,
-            })
+            .filter_map(|model| model.runtime.artifact())
             .chain([&SPEECH_DETECTOR_ARTIFACT]);
         for artifact in artifacts {
             if let Some(other) = stored.insert(artifact.local_name(), artifact.filename.as_ref()) {
@@ -1461,7 +1502,7 @@ mod tests {
         assert_eq!(nb.local_name(), &*nb.filename);
     }
 
-    /// Every GGUF Hex downloads must carry its notice with the exact
+    /// Every model Hex downloads must carry its notice with the exact
     /// repository and pinned revision, so a catalog addition cannot ship
     /// undisclosed weights.
     #[test]
@@ -1472,10 +1513,7 @@ mod tests {
         .expect("THIRD_PARTY_NOTICES.md is in the repository root");
         let artifacts = MODELS
             .iter()
-            .filter_map(|model| match &model.runtime {
-                ModelRuntime::Gguf(artifact) => Some(artifact.as_ref()),
-                ModelRuntime::AppleSpeech => None,
-            })
+            .filter_map(|model| model.runtime.artifact())
             .chain([&SPEECH_DETECTOR_ARTIFACT]);
         for artifact in artifacts {
             let url = format!(
@@ -1502,7 +1540,9 @@ mod tests {
             .filter(|model| model.streams)
             .map(|model| match &model.runtime {
                 ModelRuntime::Gguf(artifact) => artifact.variant.to_string(),
-                ModelRuntime::AppleSpeech => panic!("a streaming model has a GGUF artifact"),
+                ModelRuntime::TinyAsr(_) | ModelRuntime::AppleSpeech => {
+                    panic!("a streaming model has a GGUF artifact")
+                }
             })
             .collect::<Vec<_>>();
         assert_eq!(
