@@ -51,7 +51,7 @@ pub enum TranscriptionModelId {
     KbWhisperMedium,
     GraniteSpeech5,
     IndicTranscribeFlex,
-    TinyAsr(super::tiny_asr::Pack),
+    TinyAsr,
     AppleSpeech,
     Custom(CustomModelId),
 }
@@ -94,7 +94,7 @@ impl TranscriptionModelId {
             Self::KbWhisperMedium => "kb_whisper_medium",
             Self::GraniteSpeech5 => "granite_speech_5",
             Self::IndicTranscribeFlex => "indic_transcribe_flex",
-            Self::TinyAsr(pack) => pack.id(),
+            Self::TinyAsr => "tinyasr",
             Self::AppleSpeech => "apple_speech",
             Self::Custom(id) => id.as_str(),
         }
@@ -108,10 +108,7 @@ impl TranscriptionModelId {
     /// saved choice of one stays saved while it can't run, and the listener
     /// runs a fallback (`custom_models::runnable`).
     pub const fn is_labs_gated(self) -> bool {
-        matches!(
-            self,
-            Self::Custom(_) | Self::ParakeetUltra | Self::TinyAsr(_)
-        )
+        matches!(self, Self::Custom(_) | Self::ParakeetUltra | Self::TinyAsr)
     }
 }
 
@@ -143,9 +140,9 @@ impl FromStr for TranscriptionModelId {
             "granite_speech_5" => Ok(Self::GraniteSpeech5),
             "indic_transcribe_flex" => Ok(Self::IndicTranscribeFlex),
             "apple_speech" => Ok(Self::AppleSpeech),
-            _ => super::tiny_asr::Pack::parse(value)
-                .map(Self::TinyAsr)
-                .or_else(|| CustomModelId::parse(value).map(Self::Custom))
+            _ if super::tiny_asr::is_id(value) => Ok(Self::TinyAsr),
+            _ => CustomModelId::parse(value)
+                .map(Self::Custom)
                 .ok_or_else(|| eyre!("unknown transcription model: {value}")),
         }
     }
@@ -260,7 +257,7 @@ pub(crate) fn choices_for_runtime(language: &str) -> Vec<ModelChoice> {
         WhisperLargeV3Turbo,
     };
     let choices: &[(TranscriptionModelId, Recommendation)] = match language {
-        "or" => &[],
+        language if super::definitions::TINYASR_ONLY.contains(&language) => &[],
         AUTO_LANGUAGE => &[(WhisperLargeV3Turbo, Recommended), (Qwen3Asr06B, Fastest)],
         "en" => &[
             (ParakeetUnifiedEnglish, Recommended),
@@ -405,7 +402,7 @@ pub(crate) fn known_language(language: &str) -> Option<&'static str> {
 /// import with a known language, kept while it is missing, changed, or off
 /// so the choice survives until it is fixed ([`super::custom_models::runnable`]).
 pub fn validate_saved(selection: &TranscriptionSelection) -> Result<()> {
-    if matches!(selection.model, TranscriptionModelId::TinyAsr(_)) {
+    if selection.model == TranscriptionModelId::TinyAsr {
         return validate_where(selection, false, false, true).map(drop);
     }
     if selection.model.is_labs_gated() {
@@ -518,15 +515,11 @@ fn in_place(path: &Path) -> bool {
 }
 
 pub fn is_installed(model: &ModelDefinition, language: &str) -> bool {
-    #[cfg(not(target_os = "macos"))]
-    let _ = language;
     match &model.runtime {
-        ModelRuntime::TinyAsr(artifact) => models_dir().is_ok_and(|dir| {
-            std::iter::once(artifact)
-                .chain(super::tiny_asr::dependencies(model))
-                .all(|file| {
-                    fs::metadata(dir.join(file.local_name())).is_ok_and(|m| m.len() == file.bytes)
-                })
+        ModelRuntime::TinyAsr => models_dir().is_ok_and(|dir| {
+            super::tiny_asr::required(language).iter().all(|file| {
+                fs::metadata(dir.join(file.local_name())).is_ok_and(|m| m.len() == file.bytes)
+            })
         }),
         ModelRuntime::Gguf(artifact) => model_path(model)
             .and_then(|path| Ok(fs::metadata(path)?.len() == artifact.bytes))
@@ -548,10 +541,14 @@ pub fn is_verified(model: &ModelDefinition) -> bool {
     if in_place(&path) {
         return super::found_models::catalog_verified(model);
     }
+    if matches!(model.runtime, ModelRuntime::TinyAsr) {
+        // Only the packs that are here: a language runs without the others.
+        return super::tiny_asr::files()
+            .map(|file| (file, path.with_file_name(file.local_name())))
+            .filter(|(_, path)| path.exists())
+            .all(|(file, path)| artifact_receipt_matches(&path, file));
+    }
     verification_receipt_matches(&path, model)
-        && super::tiny_asr::dependencies(model)
-            .iter()
-            .all(|file| artifact_receipt_matches(&path.with_file_name(file.local_name()), file))
 }
 
 pub use super::readiness::{is_ready, needs_check};
@@ -566,12 +563,17 @@ pub fn verify_installed(model: &ModelDefinition, canceled: &AtomicBool) -> Resul
     if in_place(&path) {
         return super::found_models::adopt_catalog(model, &path, canceled);
     }
-    for file in super::tiny_asr::dependencies(model) {
-        let dependency = path.with_file_name(file.local_name());
-        let _lock = lock_downloads(path.parent().expect("model directory"), canceled, || {})?;
-        if !artifact_receipt_matches(&dependency, file) {
-            verify_artifact(&dependency, file, file.local_name(), canceled)?;
-            write_artifact_receipt(&dependency, file)?;
+    if matches!(model.runtime, ModelRuntime::TinyAsr) {
+        for file in super::tiny_asr::files() {
+            let pack = path.with_file_name(file.local_name());
+            if !pack.exists() {
+                continue;
+            }
+            let _lock = lock_downloads(path.parent().expect("model directory"), canceled, || {})?;
+            if !artifact_receipt_matches(&pack, file) {
+                verify_artifact(&pack, file, file.local_name(), canceled)?;
+                write_artifact_receipt(&pack, file)?;
+            }
         }
     }
     verify_installed_at(&path, model, canceled)?;
@@ -610,6 +612,10 @@ pub fn remove_installed(model: &ModelDefinition) -> Result<()> {
     // A found file is only forgotten.
     if in_place(&path) {
         return super::found_models::forget_catalog(model);
+    }
+    if matches!(model.runtime, ModelRuntime::TinyAsr) {
+        return super::tiny_asr::files()
+            .try_for_each(|file| remove_installed_at(&path.with_file_name(file.local_name())));
     }
     remove_installed_at(&path)
 }
@@ -727,7 +733,7 @@ fn verification_receipt_matches(path: &Path, model: &ModelDefinition) -> bool {
     artifact_receipt_matches(path, artifact)
 }
 
-fn artifact_receipt_matches(path: &Path, artifact: &GgufArtifact) -> bool {
+pub(super) fn artifact_receipt_matches(path: &Path, artifact: &GgufArtifact) -> bool {
     let Ok(metadata) = fs::metadata(path) else {
         return false;
     };
@@ -751,14 +757,17 @@ pub fn download_with_progress(
 ) -> Result<PathBuf> {
     download_with_stage_progress(
         model,
+        AUTO_LANGUAGE,
         canceled,
         downloaded_bytes,
         &AtomicU8::new(ModelPreparationStage::Downloading as u8),
     )
 }
 
+/// Downloads what `model` needs before it runs in `language`.
 pub fn download_with_stage_progress(
     model: &ModelDefinition,
+    language: &str,
     canceled: &AtomicBool,
     downloaded_bytes: &AtomicU64,
     stage: &AtomicU8,
@@ -766,29 +775,24 @@ pub fn download_with_stage_progress(
     let Some(artifact) = model.runtime.artifact() else {
         bail!("{} is installed and managed by macOS", model.name);
     };
-    let dependencies = super::tiny_asr::dependencies(model);
-    if matches!(model.runtime, ModelRuntime::TinyAsr(_)) && !model.available() {
-        bail!("TinyASR is disabled in Labs");
-    }
-    for file in dependencies {
-        download_artifact(file, file.local_name(), canceled, &AtomicU64::new(0), stage)?;
-    }
     // An import has nothing to download: Hex checks its own copy. A catalog
     // model another app already downloaded is checked and used where it is.
-    let path = if model.id.is_custom() || model_path(model).is_ok_and(|path| in_place(&path)) {
+    // A TinyASR language whose pack is here switches without the others.
+    let path = if model.id.is_custom()
+        || model_path(model).is_ok_and(|path| in_place(&path))
+        || (matches!(model.runtime, ModelRuntime::TinyAsr) && is_installed(model, language))
+    {
         ModelPreparationStage::Verifying.store(stage);
         let path = verify_installed(model, canceled)?;
-        downloaded_bytes.store(artifact.bytes, Ordering::Relaxed);
+        let bytes = model.download_bytes().unwrap_or(artifact.bytes);
+        downloaded_bytes.store(bytes, Ordering::Relaxed);
         path
+    } else if matches!(model.runtime, ModelRuntime::TinyAsr) {
+        download_tinyasr(model, canceled, downloaded_bytes, stage)?
     } else {
-        download_artifact(artifact, &model.name, canceled, downloaded_bytes, stage)?
+        let progress = Progress::of(downloaded_bytes);
+        download_artifact(artifact, &model.name, canceled, progress, stage)?
     };
-    if !dependencies.is_empty() {
-        downloaded_bytes.store(
-            model.download_bytes().unwrap_or(artifact.bytes),
-            Ordering::Relaxed,
-        );
-    }
     // In the background, so an installed model activates at once even
     // offline. Until the detector lands, dictation and meetings keep their
     // level-only silence handling.
@@ -800,6 +804,50 @@ pub fn download_with_stage_progress(
         crate::transcription::language_id::ensure_installed();
     }
     Ok(path)
+}
+
+/// Hexium: every TinyASR file that isn't here yet, as one download. A stopped
+/// one keeps the finished packs and goes on from there.
+fn download_tinyasr(
+    model: &ModelDefinition,
+    canceled: &AtomicBool,
+    downloaded_bytes: &AtomicU64,
+    stage: &AtomicU8,
+) -> Result<PathBuf> {
+    if !model.available() {
+        bail!("TinyASR is disabled in Labs");
+    }
+    ModelPreparationStage::Downloading.store(stage);
+    let mut before = 0;
+    for file in super::tiny_asr::files() {
+        let progress = Progress {
+            bytes: downloaded_bytes,
+            before,
+        };
+        // Checking a pack takes an instant, so it never shows as a stage.
+        let hidden = AtomicU8::new(ModelPreparationStage::Downloading as u8);
+        download_artifact(file, &model.name, canceled, progress, &hidden)?;
+        before += file.bytes;
+    }
+    model_path(model)
+}
+
+/// Where a download reports its bytes: after the `before` ones of the files
+/// that belong to the same model.
+#[derive(Clone, Copy)]
+struct Progress<'a> {
+    bytes: &'a AtomicU64,
+    before: u64,
+}
+
+impl<'a> Progress<'a> {
+    fn of(bytes: &'a AtomicU64) -> Self {
+        Self { bytes, before: 0 }
+    }
+
+    fn store(self, bytes: u64, ordering: Ordering) {
+        self.bytes.store(self.before + bytes, ordering);
+    }
 }
 
 /// Hexium: VoxLingua107 ECAPA-TDNN, which names the spoken language for a
@@ -823,7 +871,7 @@ pub fn download_language_identifier(canceled: &AtomicBool) -> Result<PathBuf> {
         &LANGUAGE_IDENTIFIER_ARTIFACT,
         "the language identifier",
         canceled,
-        &AtomicU64::new(0),
+        Progress::of(&AtomicU64::new(0)),
         &AtomicU8::new(ModelPreparationStage::Downloading as u8),
     )
 }
@@ -846,7 +894,7 @@ pub fn download_speech_detector(canceled: &AtomicBool) -> Result<PathBuf> {
         &SPEECH_DETECTOR_ARTIFACT,
         SPEECH_DETECTOR_NAME,
         canceled,
-        &AtomicU64::new(0),
+        Progress::of(&AtomicU64::new(0)),
         &AtomicU8::new(ModelPreparationStage::Downloading as u8),
     )
 }
@@ -867,7 +915,7 @@ fn download_artifact(
     artifact: &GgufArtifact,
     name: &str,
     canceled: &AtomicBool,
-    downloaded_bytes: &AtomicU64,
+    downloaded_bytes: Progress<'_>,
     stage: &AtomicU8,
 ) -> Result<PathBuf> {
     ModelPreparationStage::Downloading.store(stage);
@@ -980,7 +1028,7 @@ fn verify_and_promote_partial(
     artifact: &GgufArtifact,
     name: &str,
     canceled: &AtomicBool,
-    downloaded_bytes: &AtomicU64,
+    downloaded_bytes: Progress<'_>,
     stage: &AtomicU8,
 ) -> Result<()> {
     ModelPreparationStage::Verifying.store(stage);
@@ -1068,7 +1116,7 @@ pub(crate) fn write_verification_receipt(path: &Path, model: &ModelDefinition) -
     write_artifact_receipt(path, artifact)
 }
 
-fn write_artifact_receipt(path: &Path, artifact: &GgufArtifact) -> Result<()> {
+pub(super) fn write_artifact_receipt(path: &Path, artifact: &GgufArtifact) -> Result<()> {
     let metadata = fs::metadata(path)?;
     let receipt = VerificationReceipt {
         bytes: artifact.bytes,
@@ -1540,7 +1588,7 @@ mod tests {
             .filter(|model| model.streams)
             .map(|model| match &model.runtime {
                 ModelRuntime::Gguf(artifact) => artifact.variant.to_string(),
-                ModelRuntime::TinyAsr(_) | ModelRuntime::AppleSpeech => {
+                ModelRuntime::TinyAsr | ModelRuntime::AppleSpeech => {
                     panic!("a streaming model has a GGUF artifact")
                 }
             })
@@ -2309,7 +2357,7 @@ mod tests {
                 &FIXTURE_ARTIFACT,
                 "the fixture",
                 &worker_canceled,
-                &worker_downloaded,
+                Progress::of(&worker_downloaded),
                 &AtomicU8::new(ModelPreparationStage::Downloading as u8),
             )
         });

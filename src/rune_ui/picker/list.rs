@@ -212,20 +212,10 @@ fn facts_line(entry: &Entry, language: &str) -> String {
             }
         });
     }
-    if matches!(def.id, TranscriptionModelId::TinyAsr(_)) {
-        parts.push(
-            def.languages
-                .iter()
-                .map(|code| language_name(code))
-                .collect::<Vec<_>>()
-                .join(", "),
-        );
-    } else {
-        parts.push(match facts::language_count(def) {
-            1 => facts::languages_label(def),
-            count => tr_fill("{} languages", &count.to_string()),
-        });
-    }
+    parts.push(match facts::language_count(def) {
+        1 => facts::languages_label(def),
+        count => tr_fill("{} languages", &count.to_string()),
+    });
     parts.push(facts::size_text(def));
     parts.join(" · ")
 }

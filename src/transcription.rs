@@ -107,7 +107,7 @@ impl Transcriber {
             ModelRuntime::Gguf(_) => Parakeet::load_selection(selection)
                 .map(Box::new)
                 .map(Self::Gguf),
-            ModelRuntime::TinyAsr(_) => {
+            ModelRuntime::TinyAsr => {
                 tiny_asr::TinyAsr::load(selection, &std::sync::atomic::AtomicBool::new(false))
                     .map(Self::TinyAsr)
             }

@@ -13,8 +13,9 @@ by Hex. Hex downloads every model on demand and does not ship the weights.
 Hexium builds the Rust library from [TinyASR](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84)
 under the [Apache License 2.0](vendor/tinyasr/LICENSE). The source in
 `vendor/tinyasr` is formatted with rustfmt. The NUL-terminated language code
-in `src/model.rs` is built only for the optional C API. The optional TinyPar
-tests use a relative path for their model fixture.
+in `src/model.rs` is built only for the optional C API. Hexium adds
+`Models::score` in `src/lib.rs`. The optional TinyPar tests use a relative path
+for their model fixture.
 
 TinyASR and TinyLID weights from Telegram Messenger are licensed under Apache 2.0.
 [Silero VAD](https://github.com/snakers4/silero-vad) is MIT licensed.

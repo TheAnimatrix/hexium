@@ -51,6 +51,7 @@ pub(super) fn stream_model_prepare(
             if model.runtime.is_file_based() {
                 crate::transcription::models::download_with_stage_progress(
                     &model,
+                    &selection.language,
                     &canceled,
                     &downloaded,
                     &stage,

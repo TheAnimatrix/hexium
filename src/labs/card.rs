@@ -217,7 +217,7 @@ impl Feature {
                 "Show each speech model's error rate, language, and how it was tested, in the model list"
             }
             Self::TinyAsr => {
-                "Add small offline speech packs for 12 Indian languages and more to the model list"
+                "Add TinyASR to the model list: one offline model that hears which of 75 languages you speak"
             }
             Self::ParakeetUltra => {
                 "Offer Parakeet Ultra, a tuned Parakeet v3 from Moondream, in the speech model list"

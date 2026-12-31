@@ -141,6 +141,7 @@ impl LinuxDesktopHost {
                 } else {
                     crate::transcription::models::download_with_stage_progress(
                         &definition,
+                        &selection.language,
                         &worker_canceled,
                         &worker_progress,
                         &worker_stage,

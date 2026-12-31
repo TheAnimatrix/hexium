@@ -15,9 +15,8 @@ to Hex and pulls in its changes every week, adding:
   language identifier (VoxLingua107, 27 MB) hears which language you are
   speaking each time, in a few tens of milliseconds, so Telugu comes out in
   Telugu, Hindi in Hindi and English in English, mixed or not.
-- **[TinyASR](#tinyasr) (Labs).** Download a small pack for your languages
-  and dictate offline on the CPU. Packs cover 12 Indian languages, including
-  Assamese and Odia.
+- **[TinyASR](#tinyasr) (Labs).** One offline model for 75 languages on the
+  CPU, 13 of them Indian. Auto hears which one you speak, phrase by phrase.
 - **Learns from your fixes** (Labs). Correct a word it misheard right after
   dictating, and the spelling goes into Vocabulary, so the next dictation
   writes it that way, with any model, in any language.
@@ -60,30 +59,30 @@ ID to ship signed builds. If you can help, please open an issue.
 
 ## TinyASR
 
-Turn on **Labs → Models → TinyASR**. In **General → Speech model**, select
-your language and open **more models** if needed. Choose the TinyASR pack
-that lists your language. The first download takes about 37–45 MB, including
-the detectors shared across packs.
+One small offline model for 75 languages, among them Hindi, Telugu, Tamil,
+Kannada, Malayalam, Marathi, Gujarati, Bangla, Punjabi, Odia, Assamese, Urdu
+and Sinhala. It runs on the CPU.
 
-| Pack | Languages |
-| --- | --- |
-| `tinyasr_hi_mr_ur` | Hindi, Marathi, Urdu |
-| `tinyasr_ta_te_kn_ml` | Tamil, Telugu, Kannada, Malayalam |
-| `tinyasr_gu_bn_pa_si_or_as` | Gujarati, Bangla (Bengali), Punjabi, Sinhala, Odia, Assamese |
-| `tinyasr_bn` | Bangla only |
-| `tinyasr_en_es_it_pt` | English, Spanish, Italian, Portuguese |
+1. Turn on **Labs → Models → TinyASR**.
+2. In **General → Speech model**, open **more models** and choose **TinyASR**.
+   The 1.3 GB download has every language, so nothing is fetched later.
 
-To set up Telugu from the command line, run
+It starts on **Auto**, which hears the language of each phrase: you can change
+language at a pause and it follows. English words inside an Indian language
+stay in English letters. Auto leans toward the languages you already use,
+since a phrase under two seconds is often too short to be sure. If you only
+speak one language, choosing it in **General → Language** is the most reliable.
+
+From the command line:
 
 ```sh
 hex labs on tinyasr
-hex model install tinyasr_ta_te_kn_ml --language te
+hex model install tinyasr
 ```
 
-TinyASR transcribes when you finish speaking. **Auto** picks one language
-per recording from the selected multilingual pack. If you often mix English
-with an Indian language, keep using Indic-Transcribe-Flex. Enabling TinyASR
-leaves your current speech model selected until you choose a pack.
+TinyASR writes when you finish speaking. For the most accurate Indian language
+dictation with English mixed in, keep Indic-Transcribe-Flex. A TinyASR pack
+you downloaded before keeps working in its languages. Auto downloads the rest.
 
 ## Contributing
 

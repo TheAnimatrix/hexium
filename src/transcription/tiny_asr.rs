@@ -1,202 +1,179 @@
-//! TinyASR runs a selected pack on the transcription worker's CPU. A pack
-//! shares Silero and (for Auto) TinyLID with the other installed packs.
+//! TinyASR, one model of small language packs on the transcription worker's
+//! CPU. A chosen language runs its pack; Auto finds the language of each
+//! phrase ([`spoken`]) and loads the packs it needs.
 
-use std::borrow::Cow;
 use std::io::Read;
-use std::sync::atomic::AtomicBool;
+use std::ops::Range;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use color_eyre::eyre::{Result, WrapErr, bail, eyre};
 use flate2::read::GzDecoder;
-use tinyasr::{Files, Models, Transcription, Word, lid};
+use tinyasr::{Files, Models, SAMPLE_RATE, Transcription, Word, lid};
 
+use super::definitions::text;
 use super::models::{
     self, AUTO_LANGUAGE, GgufArtifact, ModelDefinition, ModelRuntime, TranscriptionModelId,
     TranscriptionSelection,
 };
 use super::transcript::{Transcript, TranscriptSegment};
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct Pack(&'static str);
+mod catalog;
+mod spoken;
 
-impl Pack {
-    pub fn id(self) -> &'static str {
-        self.0
+use catalog::{LANGUAGES, LID};
+pub(super) use catalog::{VAD, files, required};
+
+/// Loaded packs kept in memory, about 60 MB each: enough for the languages
+/// that read one phrase, so the next phrase doesn't load them again.
+const LOADED: usize = spoken::READERS;
+
+/// The languages heard last that count as familiar.
+const REMEMBERED: usize = 4;
+
+/// A phrase this surely in one language makes that language familiar.
+const SURE: f32 = 0.9;
+
+/// The most of a phrase that several packs read to name its language.
+const SAMPLE: usize = 8 * SAMPLE_RATE as usize;
+
+/// The languages whose packs also write English words, in English letters.
+const READS_ENGLISH: &[&str] = &[
+    "hi", "mr", "ur", "ta", "te", "kn", "ml", "bn", "gu", "pa", "si", "or", "as",
+];
+
+pub(super) const MODEL: ModelDefinition = ModelDefinition {
+    id: TranscriptionModelId::TinyAsr,
+    name: text("TinyASR"),
+    realtime: "CPU",
+    word_error_rate: None,
+    streams: false,
+    runtime: ModelRuntime::TinyAsr,
+    languages: std::borrow::Cow::Borrowed(LANGUAGES),
+    accepts_language_hint: true,
+    supports_language_detection: true,
+};
+
+/// Whether `id` is TinyASR's, or one of the packs it was offered as before it
+/// became one model. Their files are the same ones, so a saved choice of a
+/// pack still runs without another download.
+pub(super) fn is_id(id: &str) -> bool {
+    matches!(
+        id,
+        "tinyasr"
+            | "tinyasr_ta_te_kn_ml"
+            | "tinyasr_hi_mr_ur"
+            | "tinyasr_gu_bn_pa_si_or_as"
+            | "tinyasr_bn"
+            | "tinyasr_en_es_it_pt"
+    )
+}
+
+/// The languages the person chose for dictation, and the ones Auto heard
+/// surely since launch, the latest last.
+static CHOSEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static HEARD: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+
+/// Tells Auto which languages the person's saved choices are in.
+pub(crate) fn set_chosen(selections: &[TranscriptionSelection]) {
+    *lock(&CHOSEN) = selections
+        .iter()
+        .map(|selection| selection.language.clone())
+        .collect();
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|error| error.into_inner())
+}
+
+/// Moves `language` to the end of the languages heard last.
+fn remember(heard: &mut Vec<&'static str>, language: &'static str) {
+    heard.retain(|known| *known != language);
+    heard.push(language);
+    if heard.len() > REMEMBERED {
+        heard.remove(0);
     }
+}
 
-    pub fn parse(id: &str) -> Option<Self> {
-        models::MODELS.iter().find_map(|model| match model.id {
-            TranscriptionModelId::TinyAsr(pack) if pack.id() == id => Some(pack),
-            _ => None,
+/// [`LANGUAGES`] the person uses: the system's, English, the ones they chose,
+/// and the ones heard last.
+fn familiar() -> Vec<bool> {
+    let system = crate::desktop::i18n::preferred_language();
+    let chosen = lock(&CHOSEN);
+    let heard = lock(&HEARD);
+    LANGUAGES
+        .iter()
+        .map(|language| {
+            *language == "en"
+                || *language == system
+                || chosen.iter().any(|known| known == language)
+                || heard.contains(language)
         })
-    }
+        .collect()
 }
 
-const fn artifact(
-    filename: &'static str,
-    local: &'static str,
-    bytes: u64,
-    sha256: &'static str,
-) -> GgufArtifact {
-    GgufArtifact {
-        filename: Cow::Borrowed(filename),
-        stored_as: Some(local),
-        repository: "TelegramMessenger/TinyASR",
-        revision: "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
-        bytes,
-        sha256: Cow::Borrowed(sha256),
-        architecture: "tinyasr",
-        variant: Cow::Borrowed(local),
+/// Reads an installed file, checked against its pin unless its receipt says
+/// it was checked and hasn't changed.
+fn read(artifact: &GgufArtifact) -> Result<Vec<u8>> {
+    let path = models::models_dir()?.join(artifact.local_name());
+    let file = std::fs::File::open(&path)
+        .wrap_err("A TinyASR file is missing. Download TinyASR again in Settings.")?;
+    let mut compressed = Vec::new();
+    file.take(artifact.bytes + 1).read_to_end(&mut compressed)?;
+    if !models::artifact_receipt_matches(&path, artifact) {
+        use sha2::{Digest, Sha256};
+        let digest: String = Sha256::digest(&compressed)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        if digest != artifact.sha256 {
+            bail!(
+                "{} changed. Download TinyASR again in Settings.",
+                artifact.local_name()
+            );
+        }
     }
+    let mut bytes = Vec::new();
+    GzDecoder::new(&compressed[..]).read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
-const VAD: GgufArtifact = artifact(
-    "models/silero_vad.onnx.gz",
-    "tinyasr-silero.onnx.gz",
-    1_936_861,
-    "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
-);
-const LID: GgufArtifact = artifact(
-    "models/tinylid.bin.gz",
-    "tinyasr-tinylid.bin.gz",
-    3_877_996,
-    "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876",
-);
+type Cancel = Option<transcribe_cpp::CancelToken>;
 
-pub(super) fn dependencies(model: &ModelDefinition) -> &'static [GgufArtifact] {
-    static MULTILINGUAL: &[GgufArtifact] = &[VAD, LID];
-    static SINGLE: &[GgufArtifact] = &[VAD];
-    match model.runtime {
-        ModelRuntime::TinyAsr(_) if model.supports_language_detection => MULTILINGUAL,
-        ModelRuntime::TinyAsr(_) => SINGLE,
-        _ => &[],
+fn check_cancel(cancel: &Cancel) -> Result<()> {
+    if cancel.as_ref().is_some_and(|token| token.is_cancelled()) {
+        bail!("TinyASR transcription canceled");
     }
+    Ok(())
 }
-
-const fn pack(
-    id: &'static str,
-    name: &'static str,
-    languages: &'static [&'static str],
-    file: GgufArtifact,
-) -> ModelDefinition {
-    ModelDefinition {
-        id: TranscriptionModelId::TinyAsr(Pack(id)),
-        name: Cow::Borrowed(name),
-        realtime: "CPU",
-        word_error_rate: None,
-        streams: false,
-        runtime: ModelRuntime::TinyAsr(file),
-        languages: Cow::Borrowed(languages),
-        accepts_language_hint: true,
-        supports_language_detection: languages.len() > 1,
-    }
-}
-
-pub(super) const SOUTH: ModelDefinition = pack(
-    "tinyasr_ta_te_kn_ml",
-    "TinyASR · TA / TE / KN / ML",
-    &["ta", "te", "kn", "ml"],
-    artifact(
-        "models/ta-te-kn-ml.tzf.gz",
-        "tinyasr-ta-te-kn-ml.tzf.gz",
-        38_749_394,
-        "650a602c38c3472f0edc7aed79419fa059dc1b8887dc2e49e2333503add04853",
-    ),
-);
-pub(super) const HINDI: ModelDefinition = pack(
-    "tinyasr_hi_mr_ur",
-    "TinyASR · HI / MR / UR",
-    &["hi", "mr", "ur"],
-    artifact(
-        "models/hi-mr-ur.tzf.gz",
-        "tinyasr-hi-mr-ur.tzf.gz",
-        31_845_582,
-        "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed",
-    ),
-);
-pub(super) const GUJARATI: ModelDefinition = pack(
-    "tinyasr_gu_bn_pa_si_or_as",
-    "TinyASR · GU / BN / PA / SI / OR / AS",
-    &["gu", "bn", "pa", "si", "or", "as"],
-    artifact(
-        "models/gu-bn-pa-si-or-as.tzf.gz",
-        "tinyasr-gu-bn-pa-si-or-as.tzf.gz",
-        38_290_793,
-        "5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d",
-    ),
-);
-pub(super) const BANGLA: ModelDefinition = pack(
-    "tinyasr_bn",
-    "TinyASR · Bangla",
-    &["bn"],
-    artifact(
-        "models/bn.tzf.gz",
-        "tinyasr-bn.tzf.gz",
-        35_834_382,
-        "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791",
-    ),
-);
-pub(super) const ENGLISH: ModelDefinition = pack(
-    "tinyasr_en_es_it_pt",
-    "TinyASR · EN / ES / IT / PT",
-    &["en", "es", "it", "pt"],
-    artifact(
-        "models/en-es-it-pt.tzf.gz",
-        "tinyasr-en-es-it-pt.tzf.gz",
-        32_201_841,
-        "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
-    ),
-);
 
 pub struct TinyAsr {
-    models: Models,
+    vad: Vec<u8>,
+    /// TinyLID, for Auto.
     identifier: Option<lid::Model>,
+    /// The packs used last, by file name, the latest last.
+    packs: Mutex<Vec<(&'static str, Arc<Models>)>>,
+    threads: usize,
     pub selection: TranscriptionSelection,
 }
 
 impl TinyAsr {
+    /// Loads what `selection` starts on: its pack, or on Auto the language
+    /// identifier and the pack of the language used last.
     pub fn load(selection: &TranscriptionSelection, canceled: &AtomicBool) -> Result<Box<Self>> {
         let definition = models::validate(selection)?;
-        let ModelRuntime::TinyAsr(pack) = &definition.runtime else {
-            bail!("Expected a TinyASR language pack");
-        };
-        let read = |artifact: &GgufArtifact| -> Result<Vec<u8>> {
-            if canceled.load(std::sync::atomic::Ordering::Relaxed) {
+        if !matches!(definition.runtime, ModelRuntime::TinyAsr) {
+            bail!("{} is not TinyASR", definition.name);
+        }
+        let check = || {
+            if canceled.load(Ordering::Relaxed) {
                 bail!("TinyASR load canceled");
             }
-            let path = models::models_dir()?.join(artifact.local_name());
-            let file = std::fs::File::open(path)
-                .wrap_err("TinyASR file missing. Install the pack again.")?;
-            let mut compressed = Vec::new();
-            file.take(artifact.bytes + 1).read_to_end(&mut compressed)?;
-            use sha2::{Digest, Sha256};
-            if compressed.len() as u64 != artifact.bytes
-                || Sha256::digest(&compressed)
-                    .iter()
-                    .map(|byte| format!("{byte:02x}"))
-                    .collect::<String>()
-                    != artifact.sha256
-            {
-                bail!("{} changed. Install the pack again.", artifact.local_name());
-            }
-            let mut bytes = Vec::new();
-            GzDecoder::new(&compressed[..]).read_to_end(&mut bytes)?;
-            Ok(bytes)
+            Ok(())
         };
+        check()?;
         let vad = read(&VAD)?;
-        let mut models = Models::load(Files {
-            asr: &read(pack)?,
-            vad: &vad,
-        })
-        .map_err(|e| eyre!("TinyASR: {e}"))?;
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(4));
-        models.set_threads(threads);
-        if !definition
-            .languages
-            .iter()
-            .all(|code| models.langs().contains(code))
-        {
-            bail!("TinyASR pack languages do not match the catalog");
-        }
         let identifier = if selection.language == AUTO_LANGUAGE {
             let mut lid =
                 lid::Model::from_bytes(&read(&LID)?).map_err(|e| eyre!("TinyLID: {e}"))?;
@@ -206,70 +183,231 @@ impl TinyAsr {
         } else {
             None
         };
-        Ok(Box::new(Self {
-            models,
+        let model = Self {
+            vad,
             identifier,
+            packs: Mutex::default(),
+            threads,
             selection: selection.clone(),
-        }))
+        };
+        check()?;
+        let first = if selection.language == AUTO_LANGUAGE {
+            let last = lock(&HEARD).last().copied();
+            last.or_else(|| known(&crate::desktop::i18n::preferred_language()))
+                .unwrap_or("en")
+        } else {
+            &selection.language
+        };
+        model.pack(first)?;
+        Ok(Box::new(model))
+    }
+
+    /// The loaded pack for `language` and the pack's own code for it.
+    fn pack(&self, language: &str) -> Result<(Arc<Models>, &'static str)> {
+        let (pack, native) =
+            catalog::find(language).ok_or_else(|| eyre!("TinyASR doesn't support {language}"))?;
+        let name = pack.file.local_name();
+        let mut packs = lock(&self.packs);
+        let models = match packs.iter().position(|(loaded, _)| *loaded == name) {
+            Some(index) => packs.remove(index).1,
+            None => {
+                let mut models = Models::load(Files {
+                    asr: &read(&pack.file)?,
+                    vad: &self.vad,
+                })
+                .map_err(|e| eyre!("TinyASR: {e}"))?;
+                models.set_threads(self.threads);
+                Arc::new(models)
+            }
+        };
+        if packs.len() >= LOADED {
+            packs.remove(0);
+        }
+        packs.push((name, models.clone()));
+        Ok((models, native))
     }
 
     pub fn transcribe(&self, samples: &[f32]) -> Result<Transcript> {
         if !crate::labs::tinyasr() {
             bail!("TinyASR is disabled in Labs");
         }
-        let mut out = Transcript::default();
-        if samples.is_empty() {
-            return Ok(out);
-        }
         let cancel = super::gguf_session::job_cancel();
-        let check_cancel = || -> Result<()> {
-            if cancel.as_ref().is_some_and(|token| token.is_cancelled()) {
-                bail!("TinyASR transcription canceled");
-            }
-            Ok(())
+        let mut pieces = match &self.identifier {
+            Some(identifier) => self.transcribe_auto(identifier, samples, &cancel)?,
+            None => self.decode(samples, 0..samples.len(), &self.selection.language, &cancel)?,
         };
-        let detected;
-        let language = if let Some(lid) = &self.identifier {
-            // A file can start with silence. Bound the detector's working
-            // set while looking for the first speech in the clip.
-            let mut windows = samples.chunks(30 * tinyasr::SAMPLE_RATE as usize);
-            detected = loop {
-                check_cancel()?;
-                let Some(window) = windows.next() else {
-                    return Ok(out);
-                };
-                if let Some((language, _)) = lid.detect(window, &self.models.langs()) {
-                    break language;
-                }
-            };
-            detected.as_str()
-        } else {
-            &self.selection.language
-        };
-        let mut decoder = Transcription::new(&self.models, language, tinyasr::DEFAULT_BEAM)
-            .map_err(|e| eyre!("TinyASR: {e}"))?;
-        for chunk in samples.chunks(tinyasr::SAMPLE_RATE as usize) {
-            check_cancel()?;
-            decoder.push(chunk);
-            for words in decoder.by_ref() {
-                append(&mut out, words);
-            }
-        }
-        decoder.finish();
-        for words in decoder {
+        pieces.sort_by(|a, b| a[0].start.total_cmp(&b[0].start));
+        let mut out = Transcript::default();
+        for words in pieces {
             append(&mut out, words);
         }
         Ok(out)
     }
+
+    /// Each stretch in its language, then what those left unwritten in the
+    /// language it is heard in by itself.
+    fn transcribe_auto(
+        &self,
+        identifier: &lid::Model,
+        samples: &[f32],
+        cancel: &Cancel,
+    ) -> Result<Vec<Vec<Word>>> {
+        let familiar = familiar();
+        let mut phrases = Vec::new();
+        for (start, end) in identifier.speech_ranges(samples).unwrap_or_default() {
+            phrases.push(self.hear(identifier, samples, start..end, &familiar, cancel)?);
+        }
+        let mut pieces = Vec::new();
+        for stretch in spoken::stretches(&phrases, &familiar, samples.len()) {
+            let language = LANGUAGES[stretch.language];
+            let written = self.decode(samples, stretch.at.clone(), language, cancel)?;
+            let words: Vec<_> = written.iter().flatten().map(place).collect();
+            pieces.extend(written);
+            let inside = phrases
+                .iter()
+                .map(|phrase| phrase.at.clone())
+                .filter(|at| at.start < stretch.at.end && at.end > stretch.at.start);
+            for part in spoken::unwritten(inside, &words) {
+                let phrase = self.hear(identifier, samples, part, &familiar, cancel)?;
+                let Some(other) = phrase.other_than(stretch.language, &familiar) else {
+                    continue;
+                };
+                pieces.extend(self.decode(samples, phrase.at, LANGUAGES[other], cancel)?);
+            }
+        }
+        Ok(pieces)
+    }
+
+    /// Which of [`LANGUAGES`] `samples[at]` are in, by ear and, when that
+    /// isn't sure, by which pack reads them best. Remembers a sure answer.
+    fn hear(
+        &self,
+        identifier: &lid::Model,
+        samples: &[f32],
+        at: Range<usize>,
+        familiar: &[bool],
+        cancel: &Cancel,
+    ) -> Result<spoken::Phrase> {
+        check_cancel(cancel)?;
+        let speech = &samples[at.clone()];
+        let scores = identifier.predict_parallel(speech, lid::Mode::Fast);
+        let score = |language: &str| {
+            let heard = identifier.languages().iter();
+            heard
+                .zip(&scores)
+                .find_map(|(code, score)| (code == lid_code(language)).then_some(*score))
+        };
+        let mut probabilities: Vec<f32> = LANGUAGES
+            .iter()
+            .map(|language| score(language).unwrap_or(0.0))
+            .collect();
+        spoken::settle(&mut probabilities, familiar, |language| {
+            check_cancel(cancel)?;
+            let (models, native) = self.pack(LANGUAGES[language])?;
+            let (tokens, sum) = models
+                .score(&speech[..speech.len().min(SAMPLE)], native)
+                .map_err(|e| eyre!("TinyASR: {e}"))?;
+            Ok::<_, color_eyre::Report>((tokens > 0).then(|| sum / tokens as f32))
+        })?;
+        let sure = probabilities.iter().position(|score| *score >= SURE);
+        if let Some(sure) = sure
+            && at.len() >= 2 * SAMPLE_RATE as usize
+        {
+            remember(&mut lock(&HEARD), LANGUAGES[sure]);
+        }
+        let english = LANGUAGES.iter().position(|language| *language == "en");
+        let reads_english = LANGUAGES.iter().map(|code| READS_ENGLISH.contains(code));
+        if let Some(english) = english {
+            spoken::prefer_mixed(
+                &mut probabilities,
+                english,
+                &reads_english.collect::<Vec<_>>(),
+            );
+        }
+        Ok(spoken::Phrase { at, probabilities })
+    }
+
+    /// What `samples[at]` say in `language`, in pieces of at least one word
+    /// timed in the whole recording.
+    fn decode(
+        &self,
+        samples: &[f32],
+        at: Range<usize>,
+        language: &str,
+        cancel: &Cancel,
+    ) -> Result<Vec<Vec<Word>>> {
+        let mut pieces = Vec::new();
+        if at.is_empty() {
+            return Ok(pieces);
+        }
+        check_cancel(cancel)?;
+        let (models, native) = self.pack(language)?;
+        let offset = at.start as f32 / SAMPLE_RATE as f32;
+        let mut keep = |mut words: Vec<Word>| {
+            drop_stray_quotes(&mut words);
+            words.retain(|word| !word.text.is_empty());
+            for word in &mut words {
+                word.start += offset;
+                word.end += offset;
+            }
+            if !words.is_empty() {
+                pieces.push(words);
+            }
+        };
+        let mut decoder = Transcription::new(&models, native, tinyasr::DEFAULT_BEAM)
+            .map_err(|e| eyre!("TinyASR: {e}"))?;
+        for chunk in samples[at].chunks(SAMPLE_RATE as usize) {
+            check_cancel(cancel)?;
+            decoder.push(chunk);
+            decoder.by_ref().for_each(&mut keep);
+        }
+        decoder.finish();
+        decoder.for_each(&mut keep);
+        Ok(pieces)
+    }
 }
 
+/// Where a word is, in samples.
+fn place(word: &Word) -> Range<usize> {
+    let sample = |seconds: f32| (seconds.max(0.0) * SAMPLE_RATE as f32) as usize;
+    sample(word.start)..sample(word.end)
+}
+
+/// `language` as TinyASR's own `'static` code.
+fn known(language: &str) -> Option<&'static str> {
+    LANGUAGES.iter().copied().find(|code| *code == language)
+}
+
+/// TinyLID's code for one of [`LANGUAGES`].
+fn lid_code(language: &str) -> &str {
+    match language {
+        "ku" => "ku-Kurmanji",
+        "ckb" => "ku-Sorani",
+        language => language,
+    }
+}
+
+/// Drops the closing quote the South Indian pack puts after the end of almost
+/// every sentence (`మార్గం.'`), unless a quote opened before it.
+fn drop_stray_quotes(words: &mut [Word]) {
+    let mut open = false;
+    for word in words {
+        open |= word.text.starts_with('\'');
+        if let Some(end) = word.text.find(".'")
+            && !open
+            && matches!(&word.text[end..], ".'" | ".'.")
+        {
+            word.text.truncate(end + 1);
+        }
+        open &= !word.text.ends_with('\'');
+    }
+}
+
+/// Adds a piece of at least one word.
 fn append(out: &mut Transcript, words: Vec<Word>) {
     let first = out.words.len();
     let start = out.text.len();
     for word in words {
-        if word.text.is_empty() {
-            continue;
-        }
         if !word.join && !out.text.is_empty() {
             out.text.push(' ');
         }
@@ -280,108 +418,14 @@ fn append(out: &mut Transcript, words: Vec<Word>) {
             text: word.text,
         });
     }
-    if let Some(word) = out.words.get(first) {
+    if let (Some(from), Some(to)) = (out.words.get(first), out.words.last()) {
         out.segments.push(TranscriptSegment {
-            start_ms: word.start_ms,
-            end_ms: out.words.last().unwrap().end_ms,
+            start_ms: from.start_ms,
+            end_ms: to.end_ms,
             text: out.text[start..].trim_start().to_owned(),
         });
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn packs_have_stable_ids_and_only_offer_their_own_languages() {
-        for model in [&SOUTH, &HINDI, &GUJARATI, &BANGLA, &ENGLISH] {
-            let id = model.id;
-            assert_eq!(id.as_str().parse::<TranscriptionModelId>().unwrap(), id);
-            assert!(model.download_bytes().unwrap() < 45_000_000);
-            assert!(id.is_labs_gated());
-            assert!(!model.available_where(true, true, false));
-            assert!(model.available_where(false, false, true));
-            assert!(!model.streams);
-            assert!(!model.supports_language("zh"));
-            assert_eq!(
-                model.supports_language(AUTO_LANGUAGE),
-                model.languages.len() > 1
-            );
-            for code in model.languages.iter() {
-                assert!(model.language_choices().contains(code));
-                assert!(models::is_known_language(code));
-                assert_eq!(model.switch_language(code), *code);
-                let selection = TranscriptionSelection {
-                    model: id,
-                    language: code.to_string(),
-                };
-                models::validate_saved(&selection).unwrap();
-                assert!(models::validate_where(&selection, false, false, false).is_err());
-                models::validate_where(&selection, false, false, true).unwrap();
-            }
-        }
-        assert_eq!(SOUTH.switch_language("en"), AUTO_LANGUAGE);
-        assert_eq!(BANGLA.switch_language("en"), "bn");
-        assert!(
-            !models::definition(TranscriptionModelId::WhisperLargeV3Turbo).supports_language("or")
-        );
-        assert!(
-            models::validate_saved(&TranscriptionSelection {
-                model: BANGLA.id,
-                language: "hi".into(),
-            })
-            .is_err()
-        );
-        assert!("tinyasr_missing".parse::<TranscriptionModelId>().is_err());
-    }
-
-    #[test]
-    fn a_pack_without_its_shared_files_is_not_ready() {
-        let dir = std::env::temp_dir().join(format!("hex-tinyasr-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        models::set_test_models_dir(Some(dir.clone()));
-        let install = |file: &GgufArtifact| {
-            std::fs::File::create(dir.join(file.local_name()))
-                .unwrap()
-                .set_len(file.bytes)
-                .unwrap();
-        };
-        install(SOUTH.runtime.artifact().unwrap());
-        assert!(!models::is_installed(&SOUTH, "te"));
-        install(&VAD);
-        assert!(!models::is_installed(&SOUTH, AUTO_LANGUAGE));
-        install(&LID);
-        assert!(models::is_installed(&SOUTH, "te"));
-        assert!(!models::is_ready(&SOUTH, "te"));
-        assert!(models::verify_installed(&SOUTH, &AtomicBool::new(false)).is_err());
-        models::remove_installed(&SOUTH).unwrap();
-        assert!(dir.join(VAD.local_name()).exists());
-        assert!(dir.join(LID.local_name()).exists());
-        models::set_test_models_dir(None);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn words_keep_script_punctuation_and_clip_times_across_pieces() {
-        let word = |text: &str, start, end, join| Word {
-            text: text.into(),
-            start,
-            end,
-            join,
-        };
-        let mut out = Transcript::default();
-        append(
-            &mut out,
-            vec![word("नमस्ते", 0.1, 0.5, false), word("।", 0.5, 0.6, true)],
-        );
-        append(&mut out, vec![]);
-        append(&mut out, vec![word("भारत", 1.0, 1.5, false)]);
-        assert_eq!(out.text, "नमस्ते। भारत");
-        assert_eq!(out.segments.len(), 2);
-        assert_eq!(out.segments[0].text, "नमस्ते।");
-        assert_eq!(out.segments[1].text, "भारत");
-        assert_eq!(out.segments[1].end_ms, 1500);
-        assert_eq!(out.words[0].start_ms, 100);
-    }
-}
+mod tests;

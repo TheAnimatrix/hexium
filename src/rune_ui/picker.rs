@@ -187,22 +187,15 @@ pub(super) fn language_choices(ui: &Ui) -> Vec<&'static str> {
         .map(|(code, _)| *code)
         .collect();
     let model = transcription_models::definition(ui.settings.transcription.model);
-    // Let someone find a pack by language before installing it.
-    if crate::labs::Feature::TinyAsr.on(&ui.settings) {
-        for pack in transcription_models::MODELS
-            .iter()
-            .filter(|model| matches!(model.id, TranscriptionModelId::TinyAsr(_)))
-        {
-            for &code in pack.languages.iter() {
-                if !codes.contains(&code) {
-                    codes.push(code);
-                }
+    // Let someone find TinyASR by language before installing it.
+    let tinyasr = crate::labs::Feature::TinyAsr
+        .on(&ui.settings)
+        .then(|| transcription_models::definition(TranscriptionModelId::TinyAsr));
+    for model in tinyasr.iter().chain([&model]) {
+        for code in model.language_choices() {
+            if !codes.contains(&code) {
+                codes.push(code);
             }
-        }
-    }
-    for code in model.language_choices() {
-        if !codes.contains(&code) {
-            codes.push(code);
         }
     }
     for active in [ui.settings.transcription.language.as_str(), language(ui)] {
@@ -448,8 +441,13 @@ pub(super) fn choose(ui: &mut Ui, model: &ModelDefinition) {
     ui.picker.clear_deletion();
     ui.found.error = None;
     let wanted = language(ui).to_owned();
-    let chosen_language = model.switch_language(&wanted).to_owned();
     let current = &ui.settings.transcription;
+    // The model in use keeps its language: only a switch starts on Auto.
+    let chosen_language = if current.model == model.id && model.supports_language(&wanted) {
+        wanted.clone()
+    } else {
+        model.switch_language(&wanted).to_owned()
+    };
     // A file that is here but not checked is not active yet: choosing it
     // sends it through the model preparation, which verifies and adopts it.
     let ready = ui.picker.ready(model, &chosen_language);
@@ -982,11 +980,14 @@ pub(super) fn all_fixture(ui: &mut Ui) {
 
 pub(super) fn tinyasr_fixture(ui: &mut Ui) {
     ui.settings.labs.tinyasr = true;
-    ui.settings.labs.picker_sort_filter = true;
     crate::labs::apply(&ui.settings.labs);
     all_fixture(ui);
-    ui.picker.language = Some(AUTO_LANGUAGE.into());
-    ui.picker.sort = Sort::Size;
+    ui.settings.transcription = TranscriptionSelection {
+        model: TranscriptionModelId::TinyAsr,
+        language: AUTO_LANGUAGE.into(),
+    };
+    ui.picker.installed = Some(vec![TranscriptionModelId::TinyAsr]);
+    ui.picker.in_use_first = Some(TranscriptionModelId::TinyAsr);
 }
 
 /// The picker with Japanese saved and Whisper in use; `downloading` shows
@@ -1008,19 +1009,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tinyasr_lets_you_find_odia_and_assamese_before_installing() {
+    fn tinyasr_is_one_model_found_by_any_of_its_languages() {
         let mut ui = super::super::portal_fixture();
         assert!(!language_choices(&ui).contains(&"or"));
         tinyasr_fixture(&mut ui);
-        for code in ["or", "as", "si"] {
+        for code in ["or", "as", "si", "ckb"] {
             assert!(language_choices(&ui).contains(&code));
-            let packs = arranged(code, Sort::Recommended, true);
+            let models = arranged(code, Sort::Recommended, true);
+            let tinyasr = models
+                .iter()
+                .filter(|(model, _)| model.id == TranscriptionModelId::TinyAsr);
+            assert_eq!(tinyasr.count(), 1);
             assert!(
-                packs
+                models
                     .iter()
-                    .any(|(model, _)| matches!(model.id, TranscriptionModelId::TinyAsr(_)))
+                    .all(|(model, _)| model.supports_language(code))
             );
-            assert!(packs.iter().all(|(model, _)| model.supports_language(code)));
         }
     }
 

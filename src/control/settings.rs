@@ -2246,14 +2246,14 @@ mod tests {
 
         // A model's lab turns on in the same payload that chooses it, in
         // either order, whatever this process's own switches say.
-        let tiny = r#"{"transcription.model":"tinyasr_ta_te_kn_ml","transcription.language":"te"}"#;
+        let tiny = r#"{"transcription.model":"tinyasr","transcription.language":"te"}"#;
         assert_eq!(
             apply_all(&settings, &values(tiny), &rules())
                 .unwrap_err()
                 .code,
             "model-unavailable"
         );
-        let change = apply_all(&settings, &values(r#"{"labs.tinyasr":true,"transcription.model":"tinyasr_ta_te_kn_ml","transcription.language":"te"}"#), &rules()).unwrap();
+        let change = apply_all(&settings, &values(r#"{"labs.tinyasr":true,"transcription.model":"tinyasr","transcription.language":"te"}"#), &rules()).unwrap();
         assert!(change.settings.labs.tinyasr);
         assert_eq!(change.settings.transcription.language, "te");
         assert!(
@@ -2267,7 +2267,7 @@ mod tests {
         assert!(
             apply_all(
                 &change.settings,
-                &values(r#"{"transcription.language":"hi"}"#),
+                &values(r#"{"transcription.language":"cy"}"#),
                 &rules()
             )
             .is_err()
