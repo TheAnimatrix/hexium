@@ -212,10 +212,20 @@ fn facts_line(entry: &Entry, language: &str) -> String {
             }
         });
     }
-    parts.push(match facts::language_count(def) {
-        1 => facts::languages_label(def),
-        count => tr_fill("{} languages", &count.to_string()),
-    });
+    if matches!(def.id, TranscriptionModelId::TinyAsr(_)) {
+        parts.push(
+            def.languages
+                .iter()
+                .map(|code| language_name(code))
+                .collect::<Vec<_>>()
+                .join(", "),
+        );
+    } else {
+        parts.push(match facts::language_count(def) {
+            1 => facts::languages_label(def),
+            count => tr_fill("{} languages", &count.to_string()),
+        });
+    }
     parts.push(facts::size_text(def));
     parts.join(" · ")
 }
@@ -239,7 +249,7 @@ fn model_row(ui: &Ui, p: Paint, entry: &Entry, language: &str) -> El {
         );
     }
     // A catalog model behind its own Labs toggle says so.
-    if def.id == TranscriptionModelId::ParakeetUltra {
+    if def.id.is_labs_gated() && !def.id.is_custom() {
         title = title.child(Badge::new(tr("Labs")).build(p.k));
     }
     let line = |key: &str, copy: String, color| {
@@ -260,7 +270,7 @@ fn model_row(ui: &Ui, p: Paint, entry: &Entry, language: &str) -> El {
             "language-switch",
             tr_named(
                 "Choosing it switches the language to {language}",
-                &[("language", language_name(def.default_language()))],
+                &[("language", language_name(def.switch_language(language)))],
             ),
             p.warning(),
         ));
@@ -342,7 +352,7 @@ fn model_row(ui: &Ui, p: Paint, entry: &Entry, language: &str) -> El {
 fn delete_button(ui: &Ui, p: Paint, entry: &Entry, free: bool) -> Option<El> {
     let def = &entry.def;
     let id = def.id;
-    let deletable = entry.state == State::Downloaded && free && def.runtime.is_gguf();
+    let deletable = entry.state == State::Downloaded && free && def.runtime.is_file_based();
     if !deletable {
         return None;
     }

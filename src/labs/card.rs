@@ -41,6 +41,7 @@ impl Feature {
             Self::TapOrHold => "Tap or hold",
             Self::DoubleTapModifiers => "Double-tap Option, Command, or Globe",
             Self::BenchmarkDetails => "Model test details",
+            Self::TinyAsr => "TinyASR",
             Self::ParakeetUltra => "Parakeet Ultra",
             Self::StandaloneSpecialKeys => "Special keys alone",
             Self::HistoryStats => "Dictation stats",
@@ -214,6 +215,9 @@ impl Feature {
             }
             Self::BenchmarkDetails => {
                 "Show each speech model's error rate, language, and how it was tested, in the model list"
+            }
+            Self::TinyAsr => {
+                "Add small offline speech packs for 12 Indian languages and more to the model list"
             }
             Self::ParakeetUltra => {
                 "Offer Parakeet Ultra, a tuned Parakeet v3 from Moondream, in the speech model list"

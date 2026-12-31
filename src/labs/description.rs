@@ -98,6 +98,9 @@ impl Feature {
             Self::BenchmarkDetails => {
                 "Show each speech model's error rate, language, and how it was tested, in the speech model list"
             }
+            Self::TinyAsr => {
+                "Add small offline speech packs for 12 Indian languages and more to the model list"
+            }
             Self::ParakeetUltra => {
                 "Offer Parakeet Ultra, a tuned Parakeet v3 from Moondream, in the speech model list"
             }

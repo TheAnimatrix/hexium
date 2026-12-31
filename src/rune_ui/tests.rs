@@ -4526,6 +4526,14 @@ impl Drop for Goldens {
     }
 }
 
+#[test]
+fn tinyasr_goldens() {
+    for dark in [true, false] {
+        check_golden("mac-labs-tinyasr", dark, PANE_SIZE);
+        check_golden("picker-tinyasr", dark, PANE_SIZE);
+    }
+}
+
 /// Every pane in both appearances; General at its full height.
 #[test]
 fn goldens() {

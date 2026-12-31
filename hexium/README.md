@@ -24,6 +24,7 @@ the newest upstream, tests it, and ships it.
 | new icon | `resources/windows/*`, `app/AppIcon.icon`, Linux's `packaging/linux/icons/*` and `resources/linux/tray-symbolic.svg` (from `branding/make_icons.py`) |
 | Indic-Transcribe-Flex as a built-in model | `artifacts.rs`, `models.rs`, picker blurb |
 | Auto language for Indic-Transcribe-Flex | `language_id.rs` (VoxLingua107), one step in `gguf_session::run`, the identifier's download in `models.rs` |
+| TinyASR offline dictation (Labs) | `src/transcription/tiny_asr.rs`, the model catalog and picker, and the Rust runtime in `vendor/tinyasr`. The [source revision and licenses](../THIRD_PARTY_NOTICES.md#tinyasr) cover the runtime and on-demand downloads. |
 | learn from fixes, quote what's on screen | `dictation/{fix_learning,screen_quotes,screen_text}.rs`, a screen reader per OS (`accessibility/`, `windows/`, `linux/atspi/`), two Labs switches, one step in `processor.rs` and one in the shared paste delivery (`dictation/modes/output.rs`), and the Undo toast (`rune_ui/live_text/learned_words.rs`, installed beside live text on each OS) |
 | remove repeated words | `dictation/repeated_words.rs`, one step after filler words in `processor.rs`, a Labs switch (one row in `labs/feature.rs`) |
 | README, contributing, sync | `README.md`, `CONTRIBUTING.md`, `hexium/` |

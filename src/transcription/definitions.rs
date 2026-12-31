@@ -85,12 +85,21 @@ pub enum VocabularyUse {
 pub enum ModelRuntime {
     /// A GGUF file: the catalog's pinned artifact, or an import's own.
     Gguf(Cow<'static, GgufArtifact>),
+    TinyAsr(GgufArtifact),
     AppleSpeech,
 }
 
 impl ModelRuntime {
-    pub fn is_gguf(&self) -> bool {
-        matches!(self, Self::Gguf(_))
+    pub fn artifact(&self) -> Option<&GgufArtifact> {
+        match self {
+            Self::Gguf(artifact) => Some(artifact),
+            Self::TinyAsr(artifact) => Some(artifact),
+            Self::AppleSpeech => None,
+        }
+    }
+
+    pub fn is_file_based(&self) -> bool {
+        self.artifact().is_some()
     }
 }
 
@@ -135,16 +144,25 @@ impl GgufArtifact {
 }
 
 impl ModelDefinition {
-    /// A catalog GGUF model, or an import that is on, present, and unchanged.
+    /// An enabled catalog model, or an import that is on, present, and unchanged.
     pub fn available(&self) -> bool {
-        self.available_where(crate::labs::k_quant_models(), crate::labs::parakeet_ultra())
+        self.available_where(
+            crate::labs::k_quant_models(),
+            crate::labs::parakeet_ultra(),
+            crate::labs::tinyasr(),
+        )
     }
 
-    /// [`available`] against `k_quants` and `parakeet_ultra` rather than this
-    /// process's Labs switches (Smaller model files, Parakeet Ultra), so a
+    /// [`available`] against explicit Labs switches so a
     /// test or `hex settings apply` can decide them from settings.
-    pub(crate) fn available_where(&self, k_quants: bool, parakeet_ultra: bool) -> bool {
+    pub(crate) fn available_where(
+        &self,
+        k_quants: bool,
+        parakeet_ultra: bool,
+        tinyasr: bool,
+    ) -> bool {
         match (&self.runtime, self.id) {
+            (ModelRuntime::TinyAsr(_), _) => tinyasr,
             (ModelRuntime::AppleSpeech, _) => false,
             (ModelRuntime::Gguf(_), TranscriptionModelId::Custom(id)) => {
                 super::custom_models::usable(id)
@@ -158,6 +176,9 @@ impl ModelDefinition {
     pub fn supports_language(&self, language: &str) -> bool {
         if language == AUTO_LANGUAGE {
             self.supports_language_detection
+        } else if language == "or" && self.languages.contains(&"*") {
+            // Odia is known to TinyASR but absent from Whisper's vocabulary.
+            false
         } else {
             self.languages.contains(&"*") || self.languages.contains(&language)
         }
@@ -188,9 +209,14 @@ impl ModelDefinition {
     /// [`Self::language_for`], except that English becomes Auto on a model
     /// Auto identifies for (Hexium): told English, Indic-Transcribe-Flex
     /// writes Telugu or Hindi in English letters, while Auto keeps English
-    /// as English.
+    /// as English. A multilingual TinyASR pack uses Auto when switching
+    /// from an unsupported language.
     pub fn switch_language<'a>(&self, language: &'a str) -> &'a str {
-        if language == "en" && self.identifies_language() {
+        if (language == "en" && self.identifies_language())
+            || (matches!(self.runtime, ModelRuntime::TinyAsr(_))
+                && self.supports_language_detection
+                && !self.supports_language(language))
+        {
             AUTO_LANGUAGE
         } else {
             self.language_for(language)
@@ -268,12 +294,12 @@ impl ModelDefinition {
     }
 
     pub fn size_label(&self) -> String {
-        match &self.runtime {
-            ModelRuntime::AppleSpeech => "Managed".into(),
-            ModelRuntime::Gguf(artifact) if artifact.bytes >= 1_000_000_000 => {
-                format!("{:.1} GB", artifact.bytes as f64 / 1_000_000_000.0)
+        match self.download_bytes() {
+            None => "Managed".into(),
+            Some(bytes) if bytes >= 1_000_000_000 => {
+                format!("{:.1} GB", bytes as f64 / 1_000_000_000.0)
             }
-            ModelRuntime::Gguf(artifact) => format!("{} MB", artifact.bytes / 1_000_000),
+            Some(bytes) => format!("{} MB", bytes / 1_000_000),
         }
     }
 
@@ -285,7 +311,7 @@ impl ModelDefinition {
             ModelRuntime::Gguf(artifact) => {
                 super::readiness::vocabulary_use_for_architecture(artifact.architecture)
             }
-            ModelRuntime::AppleSpeech => VocabularyUse::None,
+            ModelRuntime::TinyAsr(_) | ModelRuntime::AppleSpeech => VocabularyUse::None,
         }
     }
 
@@ -308,10 +334,14 @@ impl ModelDefinition {
     }
 
     pub fn download_bytes(&self) -> Option<u64> {
-        match &self.runtime {
-            ModelRuntime::Gguf(artifact) => Some(artifact.bytes),
-            ModelRuntime::AppleSpeech => None,
-        }
+        let primary = self.runtime.artifact()?;
+        Some(
+            primary.bytes
+                + super::tiny_asr::dependencies(self)
+                    .iter()
+                    .map(|a| a.bytes)
+                    .sum::<u64>(),
+        )
     }
 }
 
@@ -465,6 +495,11 @@ pub const MODELS: &[ModelDefinition] = &[
         // Hexium: Auto identifies the language first (identifies_language).
         supports_language_detection: true,
     },
+    super::tiny_asr::SOUTH,
+    super::tiny_asr::HINDI,
+    super::tiny_asr::GUJARATI,
+    super::tiny_asr::BANGLA,
+    super::tiny_asr::ENGLISH,
     ModelDefinition {
         id: TranscriptionModelId::IvritWhisperLargeV3Turbo,
         name: text("ivrit.ai Whisper large-v3-turbo"),

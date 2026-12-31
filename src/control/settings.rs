@@ -437,6 +437,11 @@ pub fn apply(
                  shortcut first",
             ));
         }
+        "labs.tinyasr" if !candidate.labs.tinyasr => {
+            if let Some(why) = crate::labs::Feature::TinyAsr.off_refusal(settings) {
+                return Err(invalid(name, why));
+            }
+        }
         "labs.parakeet_ultra" if !candidate.labs.parakeet_ultra => {
             if let Some(why) = crate::labs::Feature::ParakeetUltra.off_refusal(settings) {
                 return Err(invalid(name, why));
@@ -2241,6 +2246,32 @@ mod tests {
 
         // A model's lab turns on in the same payload that chooses it, in
         // either order, whatever this process's own switches say.
+        let tiny = r#"{"transcription.model":"tinyasr_ta_te_kn_ml","transcription.language":"te"}"#;
+        assert_eq!(
+            apply_all(&settings, &values(tiny), &rules())
+                .unwrap_err()
+                .code,
+            "model-unavailable"
+        );
+        let change = apply_all(&settings, &values(r#"{"labs.tinyasr":true,"transcription.model":"tinyasr_ta_te_kn_ml","transcription.language":"te"}"#), &rules()).unwrap();
+        assert!(change.settings.labs.tinyasr);
+        assert_eq!(change.settings.transcription.language, "te");
+        assert!(
+            apply_all(
+                &change.settings,
+                &values(r#"{"labs.tinyasr":false}"#),
+                &rules()
+            )
+            .is_err()
+        );
+        assert!(
+            apply_all(
+                &change.settings,
+                &values(r#"{"transcription.language":"hi"}"#),
+                &rules()
+            )
+            .is_err()
+        );
         let ultra = r#"{"transcription.model": "parakeet_ultra"}"#;
         assert_eq!(
             apply_all(&settings, &values(ultra), &rules())
