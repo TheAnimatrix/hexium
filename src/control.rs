@@ -979,7 +979,7 @@ fn model_selection_where(
             ));
         }
     }
-    if matches!(parsed, Some(TranscriptionModelId::TinyAsr(_))) && !labs.tinyasr {
+    if matches!(parsed, Some(TranscriptionModelId::TinyAsr)) && !labs.tinyasr {
         return Err(ControlError::new(
             "model-unavailable",
             "Turn on Labs › TinyASR with `hex labs on tinyasr`",

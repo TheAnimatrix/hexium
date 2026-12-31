@@ -252,6 +252,14 @@ impl Models {
         self.asr.langs.iter().map(|l| l.code.as_str()).collect()
     }
 
+    /// How `audio`, one phrase, reads in `lang`: its tokens by a greedy full-context pass, and the sum of their
+    /// log-probabilities. The language spoken reads surer than another one. Added by Hexium.
+    pub fn score(&self, audio: &[f32], lang: &str) -> Result<(usize, f32), String> {
+        let lang = self.one_lang(lang)?;
+        let tokens = self.with_threads(|| self.asr.full(audio, lang, 1, false, None));
+        Ok((tokens.len(), tokens.iter().map(|token| token.logp).sum()))
+    }
+
     /// See [`one_lang`].
     fn one_lang(&self, lang: &str) -> Result<usize, String> {
         one_lang(&self.langs(), lang)

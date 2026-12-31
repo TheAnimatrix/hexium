@@ -460,7 +460,7 @@ pub fn imported() -> Vec<Imported> {
             definition: ModelRef::Custom(Arc::clone(&entry.definition)),
             architecture: match &entry.definition.runtime {
                 ModelRuntime::Gguf(artifact) => artifact.architecture,
-                ModelRuntime::TinyAsr(_) | ModelRuntime::AppleSpeech => "",
+                ModelRuntime::TinyAsr | ModelRuntime::AppleSpeech => "",
             },
             sha256: entry.manifest.sha256.clone(),
             source: entry.manifest.source.clone(),
@@ -510,7 +510,7 @@ fn fallback_reason_where(
             Status::Missing => Some(FallbackReason::Missing),
             Status::Changed => Some(FallbackReason::Changed),
         },
-        TranscriptionModelId::TinyAsr(_) => {
+        TranscriptionModelId::TinyAsr => {
             (!crate::labs::tinyasr()).then_some(FallbackReason::LabsOff)
         }
         TranscriptionModelId::ParakeetUltra => {

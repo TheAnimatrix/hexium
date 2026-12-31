@@ -203,7 +203,7 @@ pub(super) fn reads_vocabulary(ui: &Ui, def: &ModelDefinition) -> bool {
 pub(super) fn size_text(def: &ModelDefinition) -> String {
     match def.runtime {
         ModelRuntime::AppleSpeech => tr("Managed by macOS").into(),
-        ModelRuntime::Gguf(_) | ModelRuntime::TinyAsr(_) => def.size_label(),
+        ModelRuntime::Gguf(_) | ModelRuntime::TinyAsr => def.size_label(),
     }
 }
 
@@ -239,7 +239,7 @@ pub(super) fn blurb(def: &ModelDefinition) -> &'static str {
         M::NbWhisperMedium => tr("Whisper, tuned for Norwegian by its National Library"),
         M::KbWhisperMedium => tr("Whisper, tuned for Swedish by its National Library"),
         M::GraniteSpeech5 => tr("IBM's model for seven languages, with punctuation"),
-        M::TinyAsr(_) => tr("Small language pack for offline dictation on the CPU"),
+        M::TinyAsr => tr("75 languages offline on the CPU, and it hears which one you speak"),
         M::IndicTranscribeFlex => tr("27 Indian languages, with English mixed in as you speak it"),
         M::AppleSpeech => tr("Apple's speech recognition, kept up to date by macOS"),
         M::Custom(_) => "",

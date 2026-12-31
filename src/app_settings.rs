@@ -584,7 +584,7 @@ impl KeyboardModelChoice {
         let model = crate::transcription::models::validate(&selection)?;
         match model.runtime {
             crate::transcription::models::ModelRuntime::Gguf(_)
-            | crate::transcription::models::ModelRuntime::TinyAsr(_) => Ok(()),
+            | crate::transcription::models::ModelRuntime::TinyAsr => Ok(()),
             crate::transcription::models::ModelRuntime::AppleSpeech => {
                 Err(eyre!("{} can't be switched to by input source", model.name))
             }
@@ -948,6 +948,7 @@ impl AppSettings {
         };
         // An import that can't run stays saved; the listener runs the
         // default model until it is fixed.
+        crate::transcription::tiny_asr::set_chosen(&self.transcription_recents);
         set_transcription_selection(&crate::transcription::custom_models::runnable(
             &self.transcription,
         ));

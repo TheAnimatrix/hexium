@@ -356,10 +356,8 @@ impl Feature {
     /// while it is the dictation model, until a switch to another succeeds.
     pub fn off_refusal(self, settings: &AppSettings) -> Option<&'static str> {
         if self == Self::TinyAsr
-            && matches!(
-                settings.transcription.model,
-                crate::transcription::models::TranscriptionModelId::TinyAsr(_)
-            )
+            && settings.transcription.model
+                == crate::transcription::models::TranscriptionModelId::TinyAsr
         {
             return Some("Choose another dictation model before turning off TinyASR");
         }

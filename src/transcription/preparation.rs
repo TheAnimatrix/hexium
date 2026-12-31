@@ -210,7 +210,11 @@ fn prepare_selection(
                 progress.store(model.download_bytes().unwrap_or(0), Ordering::Relaxed);
             } else {
                 crate::transcription::models::download_with_stage_progress(
-                    &model, canceled, progress, stage,
+                    &model,
+                    &selection.language,
+                    canceled,
+                    progress,
+                    stage,
                 )?;
             }
         }

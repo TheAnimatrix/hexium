@@ -395,7 +395,7 @@ impl LocalTranscriber {
         selection: &TranscriptionSelection,
         canceled: &AtomicBool,
     ) -> Result<Self> {
-        if matches!(selection.model, TranscriptionModelId::TinyAsr(_)) {
+        if selection.model == TranscriptionModelId::TinyAsr {
             let model = super::tiny_asr::TinyAsr::load(selection, canceled)?;
             check_canceled(canceled)?;
             gpu_health::set_auto_on_cpu(false);

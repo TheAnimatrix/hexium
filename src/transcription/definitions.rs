@@ -85,7 +85,8 @@ pub enum VocabularyUse {
 pub enum ModelRuntime {
     /// A GGUF file: the catalog's pinned artifact, or an import's own.
     Gguf(Cow<'static, GgufArtifact>),
-    TinyAsr(GgufArtifact),
+    /// TinyASR's files (`tiny_asr::files`).
+    TinyAsr,
     AppleSpeech,
 }
 
@@ -93,7 +94,8 @@ impl ModelRuntime {
     pub fn artifact(&self) -> Option<&GgufArtifact> {
         match self {
             Self::Gguf(artifact) => Some(artifact),
-            Self::TinyAsr(artifact) => Some(artifact),
+            // The one file every language needs stands for all of them.
+            Self::TinyAsr => Some(&super::tiny_asr::VAD),
             Self::AppleSpeech => None,
         }
     }
@@ -162,7 +164,7 @@ impl ModelDefinition {
         tinyasr: bool,
     ) -> bool {
         match (&self.runtime, self.id) {
-            (ModelRuntime::TinyAsr(_), _) => tinyasr,
+            (ModelRuntime::TinyAsr, _) => tinyasr,
             (ModelRuntime::AppleSpeech, _) => false,
             (ModelRuntime::Gguf(_), TranscriptionModelId::Custom(id)) => {
                 super::custom_models::usable(id)
@@ -176,8 +178,7 @@ impl ModelDefinition {
     pub fn supports_language(&self, language: &str) -> bool {
         if language == AUTO_LANGUAGE {
             self.supports_language_detection
-        } else if language == "or" && self.languages.contains(&"*") {
-            // Odia is known to TinyASR but absent from Whisper's vocabulary.
+        } else if TINYASR_ONLY.contains(&language) && self.languages.contains(&"*") {
             false
         } else {
             self.languages.contains(&"*") || self.languages.contains(&language)
@@ -209,13 +210,12 @@ impl ModelDefinition {
     /// [`Self::language_for`], except that English becomes Auto on a model
     /// Auto identifies for (Hexium): told English, Indic-Transcribe-Flex
     /// writes Telugu or Hindi in English letters, while Auto keeps English
-    /// as English. A multilingual TinyASR pack uses Auto when switching
-    /// from an unsupported language.
+    /// as English. TinyASR starts on Auto too, also from a language it
+    /// doesn't know: a language chosen by name stays.
     pub fn switch_language<'a>(&self, language: &'a str) -> &'a str {
-        if (language == "en" && self.identifies_language())
-            || (matches!(self.runtime, ModelRuntime::TinyAsr(_))
-                && self.supports_language_detection
-                && !self.supports_language(language))
+        let tinyasr = self.id == TranscriptionModelId::TinyAsr;
+        if (language == "en" && (tinyasr || self.identifies_language()))
+            || (tinyasr && !self.supports_language(language))
         {
             AUTO_LANGUAGE
         } else {
@@ -311,7 +311,7 @@ impl ModelDefinition {
             ModelRuntime::Gguf(artifact) => {
                 super::readiness::vocabulary_use_for_architecture(artifact.architecture)
             }
-            ModelRuntime::TinyAsr(_) | ModelRuntime::AppleSpeech => VocabularyUse::None,
+            ModelRuntime::TinyAsr | ModelRuntime::AppleSpeech => VocabularyUse::None,
         }
     }
 
@@ -334,22 +334,21 @@ impl ModelDefinition {
     }
 
     pub fn download_bytes(&self) -> Option<u64> {
-        let primary = self.runtime.artifact()?;
-        Some(
-            primary.bytes
-                + super::tiny_asr::dependencies(self)
-                    .iter()
-                    .map(|a| a.bytes)
-                    .sum::<u64>(),
-        )
+        if matches!(self.runtime, ModelRuntime::TinyAsr) {
+            return Some(super::tiny_asr::files().map(|file| file.bytes).sum());
+        }
+        Some(self.runtime.artifact()?.bytes)
     }
 }
 
 pub const AUTO_LANGUAGE: &str = "auto";
 
+/// Languages Hex names for TinyASR that Whisper doesn't know.
+pub(super) const TINYASR_ONLY: &[&str] = &["or", "ky", "ku", "ckb"];
+
 /// The catalog's one shared Cow::Borrowed constructors, so its entries stay
 /// compile-time constants.
-const fn text(value: &'static str) -> Cow<'static, str> {
+pub(super) const fn text(value: &'static str) -> Cow<'static, str> {
     Cow::Borrowed(value)
 }
 
@@ -495,11 +494,7 @@ pub const MODELS: &[ModelDefinition] = &[
         // Hexium: Auto identifies the language first (identifies_language).
         supports_language_detection: true,
     },
-    super::tiny_asr::SOUTH,
-    super::tiny_asr::HINDI,
-    super::tiny_asr::GUJARATI,
-    super::tiny_asr::BANGLA,
-    super::tiny_asr::ENGLISH,
+    super::tiny_asr::MODEL,
     ModelDefinition {
         id: TranscriptionModelId::IvritWhisperLargeV3Turbo,
         name: text("ivrit.ai Whisper large-v3-turbo"),
