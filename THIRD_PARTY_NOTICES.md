@@ -14,7 +14,7 @@ Hexium builds the Rust library from [TinyASR](https://github.com/dkaraush/tinyas
 under the [Apache License 2.0](vendor/tinyasr/LICENSE). The source in
 `vendor/tinyasr` is formatted with rustfmt. The NUL-terminated language code
 in `src/model.rs` is built only for the optional C API. Hexium adds
-`Models::score` in `src/lib.rs`. The optional TinyPar tests use a relative path
+`Models::read` in `src/lib.rs`. The optional TinyPar tests use a relative path
 for their model fixture.
 
 TinyASR and TinyLID weights from Telegram Messenger are licensed under Apache 2.0.

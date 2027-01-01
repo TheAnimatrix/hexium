@@ -31,6 +31,7 @@ use crate::desktop::onboarding::PermissionKind;
 use crate::transcription::models as transcription_models;
 
 pub(in crate::rune_ui) mod chinese;
+pub(in crate::rune_ui) mod languages;
 mod model_switch;
 mod page;
 mod shortcuts;
@@ -340,6 +341,9 @@ fn pause_browser_rows(ui: &Ui, p: Paint) -> Vec<El> {
 /// The dictation language, always offered above Speech model so any language
 /// is one pick away even while a single-language model runs.
 fn language_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
+    if let Some(row) = languages::row_for(ui, p, layer) {
+        return row;
+    }
     let selection = &ui.settings.transcription;
     let codes = super::picker::language_choices(ui);
     let labels: Vec<&'static str> = codes

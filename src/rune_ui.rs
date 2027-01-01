@@ -570,6 +570,8 @@ pub(crate) struct Ui {
     modes: modes::ModesPane,
     output: output::OutputPane,
     picker: picker::Picker,
+    /// Hexium: General › Languages.
+    languages: general::languages::LanguageField,
     /// Speech models already on this computer, and choosing one.
     found: found::FoundState,
     explainer: explainer::Explainer,
@@ -714,6 +716,7 @@ impl Ui {
             modes,
             output: output::OutputPane::default(),
             picker: picker::Picker::default(),
+            languages: general::languages::LanguageField::default(),
             found: found::FoundState::default(),
             explainer: explainer::Explainer::default(),
             sound_sets: sound_sets::SoundSets::default(),
@@ -1421,6 +1424,9 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
         .and_then(|view| view.transcription.preparing);
     if preparing != ui.preparing.map(|(model, _)| model) {
         ui.preparing = preparing.map(|model| (model, now));
+        if preparing.is_none() {
+            ui.languages.prepared();
+        }
         changed = true;
     }
     changed |= onboarding::poll(ui);

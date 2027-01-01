@@ -937,6 +937,19 @@ pub(super) const SCENES: &[Scene] = &[
         labs_with_some_on(ui);
         ui.lab_store.group = Some(crate::labs::Group::Shortcuts);
     }),
+    // General › Languages with TinyASR: chips, none, and the open search.
+    ("languages", |ui| {
+        *ui = portal_fixture();
+        general::languages::fixture(ui, &["en", "te"], None);
+    }),
+    ("languages-any", |ui| {
+        *ui = portal_fixture();
+        general::languages::fixture(ui, &[], None)
+    }),
+    ("languages-search", |ui| {
+        *ui = portal_fixture();
+        general::languages::fixture(ui, &["en"], Some("te"));
+    }),
     ("mac-labs-tinyasr", |ui| {
         *ui = mac_fixture();
         ui.labs_open = true;

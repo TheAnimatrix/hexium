@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 
 use crate::transcription::models::{AUTO_LANGUAGE, GgufArtifact};
+use crate::transcription::spoken_languages;
 
 /// One recognizer file and the languages Hexium reads with it: Hex's code,
 /// then the pack's own. A language two packs share is listed under the one
@@ -216,14 +217,20 @@ pub(in crate::transcription) fn files() -> impl Iterator<Item = &'static GgufArt
         .chain(PACKS.iter().map(|pack| &pack.file))
 }
 
-/// The files `language` runs on: all of them on Auto, else its pack's.
+/// The files `language` runs on: its pack's, or on Auto those of every
+/// language the person speaks.
 pub(in crate::transcription) fn required(language: &str) -> Vec<&'static GgufArtifact> {
-    if language == AUTO_LANGUAGE {
-        return files().collect();
+    let (languages, mut required) = if language == AUTO_LANGUAGE {
+        (spoken_languages::among(LANGUAGES), vec![&VAD, &LID])
+    } else {
+        (vec![language], vec![&VAD])
+    };
+    for (pack, _) in languages.into_iter().filter_map(find) {
+        if !required.iter().any(|file| std::ptr::eq(*file, &pack.file)) {
+            required.push(&pack.file);
+        }
     }
-    std::iter::once(&VAD)
-        .chain(find(language).map(|(pack, _)| &pack.file))
-        .collect()
+    required
 }
 
 /// The pack that reads `language`, and the pack's code for it.

@@ -206,6 +206,12 @@ impl ModelDefinition {
         self.id == TranscriptionModelId::IndicTranscribeFlex
     }
 
+    /// Hexium: whether Auto finds the language among the ones the person
+    /// speaks (`crate::transcription::spoken_languages`).
+    pub fn chooses_among_languages(&self) -> bool {
+        self.id == TranscriptionModelId::TinyAsr || self.identifies_language()
+    }
+
     /// The language a switch to this model from one on `language` picks:
     /// [`Self::language_for`], except that English becomes Auto on a model
     /// Auto identifies for (Hexium): told English, Indic-Transcribe-Flex

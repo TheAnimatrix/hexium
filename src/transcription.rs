@@ -38,6 +38,7 @@ pub(crate) mod prompt_echo;
 pub(crate) mod readiness;
 pub(crate) mod service;
 pub(crate) mod speech_detector;
+pub(crate) mod spoken_languages;
 pub(crate) mod stream;
 pub(crate) mod stream_tuning;
 pub(crate) mod subtitle_credits;

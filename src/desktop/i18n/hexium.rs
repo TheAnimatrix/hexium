@@ -6,6 +6,10 @@
 pub(super) const FRENCH: &[(&str, &str)] = &[
     ("TinyASR", "TinyASR"),
     ("Add TinyASR to the model list: one offline model that hears which of 75 languages you speak", "Ajouter TinyASR à la liste des modèles : un seul modèle hors ligne qui reconnaît laquelle de 75 langues vous parlez"),
+    ("Add a language", "Ajouter une langue"),
+    ("Any language", "Toutes les langues"),
+    ("No languages match \"{}\".", "Aucune langue ne correspond à « {} »."),
+    ("Add the ones you speak, so Hex listens only for those", "Ajoutez celles que vous parlez pour que Hex n'écoute qu'elles"),
     ("75 languages offline on the CPU, and it hears which one you speak", "75 langues hors ligne sur le processeur, et il reconnaît celle que vous parlez"),
     ("{model} needs Labs › TinyASR, so Hex uses {fallback} until you turn it on or choose another model", "{model} nécessite Labs › TinyASR, Hex utilise donc {fallback} jusqu'à ce que vous l'activiez ou choisissiez un autre modèle"),
     ("27 Indian languages, with English mixed in as you speak it", "27 langues indiennes, avec l'anglais mêlé comme vous le parlez"),
@@ -24,6 +28,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("TinyASR", "TinyASR"),
     ("Add TinyASR to the model list: one offline model that hears which of 75 languages you speak", "Adicione o TinyASR à lista de modelos: um único modelo offline que reconhece qual de 75 idiomas você fala"),
+    ("Add a language", "Adicionar um idioma"),
+    ("Any language", "Qualquer idioma"),
+    ("No languages match \"{}\".", "Nenhum idioma corresponde a \"{}\"."),
+    ("Add the ones you speak, so Hex listens only for those", "Adicione os que você fala para o Hex ouvir só esses"),
     ("75 languages offline on the CPU, and it hears which one you speak", "75 idiomas offline na CPU, e ele reconhece qual você fala"),
     ("{model} needs Labs › TinyASR, so Hex uses {fallback} until you turn it on or choose another model", "{model} precisa de Labs › TinyASR, então o Hex usa {fallback} até você ativá-lo ou escolher outro modelo"),
     ("27 Indian languages, with English mixed in as you speak it", "27 idiomas indianos, com inglês misturado do jeito que você fala"),
@@ -42,6 +50,10 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("TinyASR", "TinyASR"),
     ("Add TinyASR to the model list: one offline model that hears which of 75 languages you speak", "Добавить в список моделей TinyASR: одну офлайн-модель, которая узнаёт, на каком из 75 языков вы говорите"),
+    ("Add a language", "Добавить язык"),
+    ("Any language", "Любой язык"),
+    ("No languages match \"{}\".", "Нет языков по запросу «{}»."),
+    ("Add the ones you speak, so Hex listens only for those", "Добавьте языки, на которых говорите, и Hex будет слушать только их"),
     ("75 languages offline on the CPU, and it hears which one you speak", "75 языков без интернета на процессоре, и модель сама узнаёт, на каком вы говорите"),
     ("{model} needs Labs › TinyASR, so Hex uses {fallback} until you turn it on or choose another model", "{model} требует Лаборатория › TinyASR, поэтому Hex использует {fallback}, пока вы её не включите или не выберете другую модель"),
     ("Edit each mode's apps and corrections in a Modes pane", "Изменяйте приложения и исправления каждого режима на панели «Режимы»"),

@@ -142,6 +142,10 @@ impl Picker {
             .is_ok_and(|model| self.ready(&model, &settings.transcription.language))
     }
 
+    pub(super) fn forget_fallback(&mut self) {
+        self.fallback = None;
+    }
+
     fn clear_deletion(&mut self) {
         self.deletion = None;
         self.deletion_error = None;

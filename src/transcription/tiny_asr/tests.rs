@@ -140,6 +140,38 @@ fn a_language_needs_its_own_pack_and_auto_needs_all() {
     });
 }
 
+fn speak(languages: &[&str]) {
+    crate::transcription::spoken_languages::apply(&crate::app_settings::AppSettings {
+        spoken_languages: languages.iter().map(|code| (*code).to_owned()).collect(),
+        ..Default::default()
+    });
+}
+
+#[test]
+fn auto_needs_only_the_languages_the_person_speaks() {
+    in_models_folder("spoken", |install, _| {
+        let pack = |language| &catalog::find(language).unwrap().0.file;
+        for file in [&VAD, &LID, pack("en"), pack("te")] {
+            install(file);
+        }
+        assert!(!models::is_installed(&MODEL, AUTO_LANGUAGE));
+        speak(&["te", "en"]);
+        assert!(models::is_installed(&MODEL, AUTO_LANGUAGE));
+        assert_eq!(choices(), ["te", "en"]);
+
+        // Hindi joins once its pack is here, and the others work meanwhile.
+        speak(&["te", "en", "hi"]);
+        assert!(!models::is_installed(&MODEL, AUTO_LANGUAGE));
+        assert_eq!(choices(), ["te", "en"]);
+        install(pack("hi"));
+        assert!(models::is_installed(&MODEL, AUTO_LANGUAGE));
+        assert_eq!(choices(), ["te", "en", "hi"]);
+
+        speak(&[]);
+        assert_eq!(choices(), LANGUAGES);
+    });
+}
+
 #[test]
 fn the_download_counts_every_file_and_keeps_the_ones_here() {
     in_models_folder("download", |install, dir| {

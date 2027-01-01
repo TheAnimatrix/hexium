@@ -754,6 +754,10 @@ support this lab.
   allows a binding without one. Turning the Lab off keeps the rows saved.
 - `json` settings (modes, extra dictation shortcuts, meeting providers,
   excluded calendars) take the JSON value the file stores.
+- `spoken_languages` takes the languages General › Languages shows, as names
+  or codes with commas between them (`"English, te"`) or a JSON list; `auto`
+  is any language. TinyASR and Indic-Transcribe-Flex on Auto choose only among
+  these. Other models ignore it.
 - `ui_language` takes `en`, `pl`, `zh` (Simplified Chinese), `zh-Hant`
   (Traditional Chinese), `ja`, `de`, `es`, `uk`, `pt`, `fr`, `ru`, `hu`,
   `tr`, or `none` (follow the system language), the same languages Settings offers.

@@ -360,6 +360,8 @@ pub struct AppSettings {
     /// Where the speech model runs (Linux and Windows).
     pub transcription_device: TranscriptionDevice,
     pub transcription_recents: Vec<TranscriptionSelection>,
+    /// Hexium: what Auto chooses among (`transcription::spoken_languages`).
+    pub spoken_languages: Vec<String>,
     pub keyboard_model_switching: KeyboardModelSwitching,
     pub dictation_processing: DictationProcessingSettings,
     /// Retired Voice Action settings, kept untouched in `settings.json`.
@@ -523,6 +525,7 @@ impl Default for AppSettings {
             learn_from_corrections: dictation_defaults::default_learn_from_corrections(),
             transcription_device: TranscriptionDevice::Auto,
             transcription_recents: Vec::new(),
+            spoken_languages: Vec::new(),
             keyboard_model_switching: KeyboardModelSwitching::default(),
             dictation_processing: DictationProcessingSettings::default(),
             retired_voice_action: None,
@@ -948,7 +951,7 @@ impl AppSettings {
         };
         // An import that can't run stays saved; the listener runs the
         // default model until it is fixed.
-        crate::transcription::tiny_asr::set_chosen(&self.transcription_recents);
+        crate::transcription::spoken_languages::apply(self);
         set_transcription_selection(&crate::transcription::custom_models::runnable(
             &self.transcription,
         ));

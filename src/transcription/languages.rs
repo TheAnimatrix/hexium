@@ -127,6 +127,15 @@ pub(crate) const OTHER_LANGUAGES: &[(&str, &str)] = &[
     ("su", "Sundanese"),
 ];
 
+/// Every language Hex names, without Auto.
+pub(crate) fn all() -> impl Iterator<Item = &'static str> {
+    LANGUAGES
+        .iter()
+        .chain(OTHER_LANGUAGES)
+        .map(|(code, _)| *code)
+        .filter(|code| *code != AUTO_LANGUAGE)
+}
+
 /// Whether Settings lists `code` for every model that supports it.
 pub(crate) fn is_listed(code: &str) -> bool {
     LANGUAGES.iter().any(|(candidate, _)| *candidate == code)

@@ -119,6 +119,14 @@ fn one_lang(codes: &[&str], lang: &str) -> Result<usize, String> {
     Err(e)
 }
 
+/// What [`Models::read`] makes of a phrase. Added by Hexium.
+#[derive(Clone, Debug)]
+pub struct Reading {
+    pub words: Vec<String>,
+    /// The mean log-probability of its tokens: the language spoken reads surer than another one.
+    pub confidence: f32,
+}
+
 /// A recognized word: its text (with punctuation) and times (s from the start of the audio). `join`: written without a
 /// space before it (Khmer: a word is cut into syllables, Chinese into characters, each with its own times).
 #[derive(Clone, Debug, PartialEq)]
@@ -252,12 +260,16 @@ impl Models {
         self.asr.langs.iter().map(|l| l.code.as_str()).collect()
     }
 
-    /// How `audio`, one phrase, reads in `lang`: its tokens by a greedy full-context pass, and the sum of their
-    /// log-probabilities. The language spoken reads surer than another one. Added by Hexium.
-    pub fn score(&self, audio: &[f32], lang: &str) -> Result<(usize, f32), String> {
+    /// How `audio`, one phrase, reads in `lang`, by a greedy full-context pass. Added by Hexium.
+    pub fn read(&self, audio: &[f32], lang: &str) -> Result<Reading, String> {
         let lang = self.one_lang(lang)?;
         let tokens = self.with_threads(|| self.asr.full(audio, lang, 1, false, None));
-        Ok((tokens.len(), tokens.iter().map(|token| token.logp).sum()))
+        let sum: f32 = tokens.iter().map(|token| token.logp).sum();
+        let words = text::words(&self.asr.pieces, &tokens, 0.0);
+        Ok(Reading {
+            words: words.into_iter().map(|word| word.w).collect(),
+            confidence: sum / tokens.len().max(1) as f32,
+        })
     }
 
     /// See [`one_lang`].

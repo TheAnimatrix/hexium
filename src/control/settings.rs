@@ -682,6 +682,11 @@ fn parse(key: &Key, raw: &str, shortcuts: &ShortcutRules) -> Result<Value, Contr
             }
             Ok(Value::String(path.to_string_lossy().into_owned()))
         }
+        Kind::Json if name == "spoken_languages" => {
+            let languages = crate::transcription::spoken_languages::parse(trimmed)
+                .map_err(|error| invalid(name, &error.to_string()))?;
+            Ok(languages.into())
+        }
         Kind::Json if name == "labs.meeting_radar_terms" => {
             let terms = if trimmed.starts_with('[') {
                 let parsed: Vec<String> = serde_json::from_str(trimmed)
@@ -2102,6 +2107,26 @@ mod tests {
                 Some("unsupported")
             );
         }
+    }
+
+    #[test]
+    fn spoken_languages_accept_names_codes_and_any() {
+        let mut settings = AppSettings::default();
+        for (raw, languages) in [
+            ("English, te", serde_json::json!(["en", "te"])),
+            (r#"["hi"]"#, serde_json::json!(["hi"])),
+            ("auto", serde_json::json!([])),
+        ] {
+            settings = apply(&settings, "spoken_languages", raw, &rules())
+                .unwrap()
+                .settings;
+            assert_eq!(
+                get(&settings, "spoken_languages").unwrap()[0].value,
+                languages
+            );
+        }
+        let error = apply(&settings, "spoken_languages", "klingon", &rules()).unwrap_err();
+        assert_eq!(error.code, "invalid-value");
     }
 
     #[test]
