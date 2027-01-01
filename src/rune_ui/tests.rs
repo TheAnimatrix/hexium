@@ -4528,12 +4528,14 @@ impl Drop for Goldens {
 
 #[test]
 fn tinyasr_goldens() {
+    let _goldens = Goldens::collect();
     for dark in [true, false] {
         check_golden("mac-labs-tinyasr", dark, PANE_SIZE);
         check_golden("picker-tinyasr", dark, PANE_SIZE);
-        check_golden("languages", dark, PANE_SIZE);
-        check_golden("languages-any", dark, PANE_SIZE);
-        check_golden("languages-search", dark, PANE_SIZE);
+        // Short of the Dictation section, whose rows differ by desktop.
+        for scene in ["languages", "languages-any", "languages-search"] {
+            check_golden(scene, dark, (PANE_SIZE.0, 680.0));
+        }
     }
 }
 

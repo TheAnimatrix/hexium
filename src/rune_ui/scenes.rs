@@ -939,12 +939,15 @@ pub(super) const SCENES: &[Scene] = &[
     }),
     // General › Languages with TinyASR: chips, none, and the open search.
     ("languages", |ui| {
+        *ui = portal_fixture();
         general::languages::fixture(ui, &["en", "te"], None);
     }),
     ("languages-any", |ui| {
+        *ui = portal_fixture();
         general::languages::fixture(ui, &[], None)
     }),
     ("languages-search", |ui| {
+        *ui = portal_fixture();
         general::languages::fixture(ui, &["en"], Some("te"));
     }),
     ("mac-labs-tinyasr", |ui| {
