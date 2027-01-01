@@ -69,6 +69,21 @@ pub(super) fn is_id(id: &str) -> bool {
     )
 }
 
+/// The languages Auto chooses among: the ones the person speaks, or all of
+/// them. While the rest downloads, the ones already here.
+fn choices() -> Vec<&'static str> {
+    let chosen = super::spoken_languages::among(LANGUAGES);
+    if chosen.len() == LANGUAGES.len() {
+        return chosen;
+    }
+    let here = |language: &&&str| {
+        let pack = catalog::find(language).map(|(pack, _)| pack.file.local_name());
+        pack.is_some_and(|name| models::models_dir().is_ok_and(|dir| dir.join(name).exists()))
+    };
+    let here: Vec<_> = chosen.iter().filter(here).copied().collect();
+    if here.is_empty() { chosen } else { here }
+}
+
 /// The languages the person chose for dictation, and the ones Auto heard
 /// surely since launch, the latest last.
 static CHOSEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -95,13 +110,13 @@ fn remember(heard: &mut Vec<&'static str>, language: &'static str) {
     }
 }
 
-/// [`LANGUAGES`] the person uses: the system's, English, the ones they chose,
-/// and the ones heard last.
-fn familiar() -> Vec<bool> {
+/// Which of `languages` the person uses: the system's, English, the ones they
+/// chose, and the ones heard last.
+fn familiar(languages: &[&str]) -> Vec<bool> {
     let system = crate::desktop::i18n::preferred_language();
     let chosen = lock(&CHOSEN);
     let heard = lock(&HEARD);
-    LANGUAGES
+    languages
         .iter()
         .map(|language| {
             *language == "en"
@@ -191,14 +206,20 @@ impl TinyAsr {
             selection: selection.clone(),
         };
         check()?;
-        let first = if selection.language == AUTO_LANGUAGE {
-            let last = lock(&HEARD).last().copied();
-            last.or_else(|| known(&crate::desktop::i18n::preferred_language()))
-                .unwrap_or("en")
+        let choices = choices();
+        let last = lock(&HEARD).last().copied();
+        let first = if selection.language != AUTO_LANGUAGE {
+            vec![&selection.language[..]]
+        } else if choices.len() <= LOADED {
+            choices
         } else {
-            &selection.language
+            let system = known(&crate::desktop::i18n::preferred_language());
+            vec![last.or(system).unwrap_or("en")]
         };
-        model.pack(first)?;
+        for language in first {
+            check()?;
+            model.pack(language)?;
+        }
         Ok(Box::new(model))
     }
 
@@ -252,14 +273,19 @@ impl TinyAsr {
         samples: &[f32],
         cancel: &Cancel,
     ) -> Result<Vec<Vec<Word>>> {
-        let familiar = familiar();
+        let languages = choices();
+        if let [only] = languages[..] {
+            return self.decode(samples, 0..samples.len(), only, cancel);
+        }
+        let familiar = familiar(&languages);
+        let hear = |at| self.hear(identifier, samples, at, &languages, &familiar, cancel);
         let mut phrases = Vec::new();
         for (start, end) in identifier.speech_ranges(samples).unwrap_or_default() {
-            phrases.push(self.hear(identifier, samples, start..end, &familiar, cancel)?);
+            phrases.push(hear(start..end)?);
         }
         let mut pieces = Vec::new();
         for stretch in spoken::stretches(&phrases, &familiar, samples.len()) {
-            let language = LANGUAGES[stretch.language];
+            let language = languages[stretch.language];
             let written = self.decode(samples, stretch.at.clone(), language, cancel)?;
             let words: Vec<_> = written.iter().flatten().map(place).collect();
             pieces.extend(written);
@@ -268,23 +294,24 @@ impl TinyAsr {
                 .map(|phrase| phrase.at.clone())
                 .filter(|at| at.start < stretch.at.end && at.end > stretch.at.start);
             for part in spoken::unwritten(inside, &words) {
-                let phrase = self.hear(identifier, samples, part, &familiar, cancel)?;
+                let phrase = hear(part)?;
                 let Some(other) = phrase.other_than(stretch.language, &familiar) else {
                     continue;
                 };
-                pieces.extend(self.decode(samples, phrase.at, LANGUAGES[other], cancel)?);
+                pieces.extend(self.decode(samples, phrase.at, languages[other], cancel)?);
             }
         }
         Ok(pieces)
     }
 
-    /// Which of [`LANGUAGES`] `samples[at]` are in, by ear and, when that
+    /// Which of `languages` `samples[at]` are in, by ear and, when that
     /// isn't sure, by which pack reads them best. Remembers a sure answer.
     fn hear(
         &self,
         identifier: &lid::Model,
         samples: &[f32],
         at: Range<usize>,
+        languages: &[&'static str],
         familiar: &[bool],
         cancel: &Cancel,
     ) -> Result<spoken::Phrase> {
@@ -297,32 +324,39 @@ impl TinyAsr {
                 .zip(&scores)
                 .find_map(|(code, score)| (code == lid_code(language)).then_some(*score))
         };
-        let mut probabilities: Vec<f32> = LANGUAGES
+        let mut probabilities: Vec<f32> = languages
             .iter()
             .map(|language| score(language).unwrap_or(0.0))
             .collect();
-        spoken::settle(&mut probabilities, familiar, |language| {
+        if languages.len() < LANGUAGES.len() {
+            // It can only be one of these, however little TinyLID gives them.
+            let total: f32 = probabilities.iter().sum();
+            probabilities.iter_mut().for_each(|p| *p /= total.max(1e-9));
+        }
+        let read_by: Vec<bool> = (languages.iter())
+            .map(|code| READS_ENGLISH.contains(code))
+            .collect();
+        let english = spoken::English {
+            at: languages.iter().position(|language| *language == "en"),
+            read_by: &read_by,
+        };
+        spoken::settle(&mut probabilities, familiar, english, |language| {
             check_cancel(cancel)?;
-            let (models, native) = self.pack(LANGUAGES[language])?;
-            let (tokens, sum) = models
-                .score(&speech[..speech.len().min(SAMPLE)], native)
+            let (models, native) = self.pack(languages[language])?;
+            let read = models
+                .read(&speech[..speech.len().min(SAMPLE)], native)
                 .map_err(|e| eyre!("TinyASR: {e}"))?;
-            Ok::<_, color_eyre::Report>((tokens > 0).then(|| sum / tokens as f32))
+            let native = |c: char| c.is_alphabetic() && !c.is_ascii();
+            Ok::<_, color_eyre::Report>((!read.words.is_empty()).then(|| spoken::Reading {
+                confidence: read.confidence,
+                native: read.words.iter().any(|word| word.contains(native)),
+            }))
         })?;
         let sure = probabilities.iter().position(|score| *score >= SURE);
         if let Some(sure) = sure
             && at.len() >= 2 * SAMPLE_RATE as usize
         {
-            remember(&mut lock(&HEARD), LANGUAGES[sure]);
-        }
-        let english = LANGUAGES.iter().position(|language| *language == "en");
-        let reads_english = LANGUAGES.iter().map(|code| READS_ENGLISH.contains(code));
-        if let Some(english) = english {
-            spoken::prefer_mixed(
-                &mut probabilities,
-                english,
-                &reads_english.collect::<Vec<_>>(),
-            );
+            remember(&mut lock(&HEARD), languages[sure]);
         }
         Ok(spoken::Phrase { at, probabilities })
     }

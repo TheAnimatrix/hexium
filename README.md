@@ -16,7 +16,8 @@ to Hex and pulls in its changes every week, adding:
   speaking each time, in a few tens of milliseconds, so Telugu comes out in
   Telugu, Hindi in Hindi and English in English, mixed or not.
 - **[TinyASR](#tinyasr) (Labs).** One offline model for 75 languages on the
-  CPU, 13 of them Indian. Auto hears which one you speak, phrase by phrase.
+  CPU, 13 of them Indian. Add the ones you speak, and it hears which one each
+  phrase is in.
 - **Learns from your fixes** (Labs). Correct a word it misheard right after
   dictating, and the spelling goes into Vocabulary, so the next dictation
   writes it that way, with any model, in any language.
@@ -67,17 +68,23 @@ and Sinhala. It runs on the CPU.
 2. In **General → Speech model**, open **more models** and choose **TinyASR**.
    The 1.3 GB download has every language, so nothing is fetched later.
 
-It starts on **Auto**, which hears the language of each phrase: you can change
-language at a pause and it follows. English words inside an Indian language
-stay in English letters. Auto leans toward the languages you already use,
-since a phrase under two seconds is often too short to be sure. If you only
-speak one language, choosing it in **General → Language** is the most reliable.
+3. In **General → Languages**, press **+** and add the ones you speak, like
+   English and Telugu.
+
+It then listens only for those, so Telugu never comes out as Hindi, and hears
+which one each phrase is in: you can change language at a pause and it follows.
+English words inside an Indian language stay in English letters. With one
+language added it writes that one. With none it listens for all 75, which
+mistakes similar languages for each other more often, above all in phrases
+under two seconds. Indic-Transcribe-Flex on Auto has the same field.
 
 From the command line:
 
 ```sh
 hex labs on tinyasr
 hex model install tinyasr
+hex model use tinyasr --language auto
+hex settings set spoken_languages "English, Telugu"
 ```
 
 TinyASR writes when you finish speaking. For the most accurate Indian language

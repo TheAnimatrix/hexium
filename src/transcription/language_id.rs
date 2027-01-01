@@ -62,9 +62,13 @@ fn with_last<R>(remember: impl FnOnce(&mut Option<String>) -> R) -> R {
 
 /// The language `samples` (16 kHz mono) are spoken in, out of `allowed`
 /// (Hex's codes, which VoxLingua107 shares for every language it offers
-/// here). Without the identifier, or for a clip too short to tell, the
+/// here) and the person speaks. Without the identifier, or for a clip too short to tell, the
 /// language found last.
 pub(crate) fn identify(samples: &[f32], allowed: &[&str]) -> String {
+    let allowed = &super::spoken_languages::among(allowed)[..];
+    if let [only] = allowed {
+        return only.to_string();
+    }
     // The silence a model warms on says nothing, and must not become the
     // language found last.
     let heard = samples.iter().any(|sample| sample.abs() > SILENT);
@@ -77,7 +81,16 @@ pub(crate) fn identify(samples: &[f32], allowed: &[&str]) -> String {
             *last = Some(language.clone());
             language
         }
-        None => last.clone().unwrap_or_else(|| FIRST_GUESS.to_string()),
+        None => last
+            .clone()
+            .filter(|last| allowed.contains(&last.as_str()))
+            .unwrap_or_else(|| {
+                let spoken = allowed.iter().find(|code| **code == FIRST_GUESS);
+                spoken
+                    .or(allowed.first())
+                    .unwrap_or(&FIRST_GUESS)
+                    .to_string()
+            }),
     })
 }
 

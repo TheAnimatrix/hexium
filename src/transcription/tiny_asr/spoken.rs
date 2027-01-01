@@ -24,6 +24,14 @@ const READING: f32 = 12.0;
 /// A reading below this is a guess: the language spoken reads at -0.05 to -0.2.
 const GUESS: f32 = -0.35;
 
+/// How often an Indian pack writes its own language in English letters alone,
+/// as for a phrase of loanwords. Otherwise such a phrase was English.
+const UNMIXED: f32 = 0.02;
+
+/// How often an Indian pack writes English with a word in its own letters,
+/// for an Indian accent.
+const ACCENTED: f32 = 0.3;
+
 /// What a change of language inside one recording must be worth, in nats.
 const CHANGE: f32 = 3.0;
 
@@ -52,35 +60,89 @@ pub(super) struct Stretch {
     pub language: usize,
 }
 
-/// Has the likeliest languages read a phrase TinyLID isn't sure of. `read`
-/// gives the mean log-probability of what a language writes for it, or None
-/// when it writes nothing. If none reads it well, as for a noise or when the
-/// language spoken isn't among them, the phrase keeps its probabilities.
+/// How a pack reads a phrase it wrote words for.
+#[derive(Clone, Copy)]
+pub(super) struct Reading {
+    /// The mean log-probability of what it wrote.
+    pub confidence: f32,
+    /// Whether any word is in letters English doesn't have.
+    pub native: bool,
+}
+
+/// Where English is among the languages, and which ones' packs write it too.
+/// Those read English as surely as their own language, so for them only
+/// TinyLID and the letters they write tell the two apart.
+#[derive(Clone, Copy)]
+pub(super) struct English<'a> {
+    pub at: Option<usize>,
+    pub read_by: &'a [bool],
+}
+
+/// Has the likeliest languages read a phrase TinyLID isn't sure of. `read` is
+/// None when a pack writes nothing. If none reads it well, as for a noise or
+/// when the language spoken isn't among them, the phrase keeps its
+/// probabilities.
 pub(super) fn settle<E>(
     probabilities: &mut [f32],
     familiar: &[bool],
-    mut read: impl FnMut(usize) -> Result<Option<f32>, E>,
+    english: English,
+    mut read: impl FnMut(usize) -> Result<Option<Reading>, E>,
 ) -> Result<(), E> {
     let heard = weighted(probabilities, familiar);
     let mut order: Vec<usize> = (0..heard.len()).collect();
     order.sort_by(|&a, &b| heard[b].total_cmp(&heard[a]));
-    if heard[order[0]] >= SETTLED * heard.iter().sum::<f32>() {
+    let first = order[0];
+    let is_mixed = Some(first) == english.at
+        && (probabilities.iter().zip(english.read_by)).any(|(p, by)| *by && *p >= MIXED);
+    if heard[first] >= SETTLED * heard.iter().sum::<f32>() && !is_mixed {
+        // An accent can make English sound like an Indian language.
+        if let Some(at) = english.at
+            && english.read_by[first]
+            && let Some(reading) = read(first)?
+            && !reading.native
+            && reading.confidence >= GUESS
+        {
+            probabilities.swap(at, first);
+        }
         return Ok(());
     }
-    let mut settled = vec![0.0; heard.len()];
-    let mut best = f32::NEG_INFINITY;
+    let mut readings = Vec::with_capacity(READERS);
     for &language in order.iter().take(READERS) {
         if let Some(reading) = read(language)? {
-            best = best.max(reading);
-            settled[language] = probabilities[language].max(FLOOR) * (READING * reading).exp();
+            readings.push((language, reading));
         }
     }
-    let total: f32 = settled.iter().sum();
-    if best >= GUESS {
+    let sure = |reading: &Reading| reading.confidence >= GUESS;
+    if readings.iter().any(|(_, reading)| sure(reading)) {
+        let mut settled = vec![0.0; heard.len()];
+        let weigh = |language: usize, confidence: f32| {
+            probabilities[language].max(FLOOR) * (READING * confidence).exp()
+        };
+        let indian = (readings.iter())
+            .filter(|(language, _)| english.read_by[*language])
+            .map(|(language, reading)| (weigh(*language, reading.confidence), reading))
+            .max_by(|(a, _), (b, _)| a.total_cmp(b));
+        for (language, reading) in &readings {
+            let weight = weigh(*language, reading.confidence);
+            match (english.at, indian) {
+                (Some(at), Some((_, indian))) if at == *language => {
+                    let accent = if indian.native { ACCENTED } else { 1.0 };
+                    let confidence = reading.confidence.max(indian.confidence);
+                    settled[at] += weigh(at, confidence) * accent;
+                }
+                (Some(at), _) if english.read_by[*language] && !reading.native => {
+                    settled[at] += weight * (1.0 - UNMIXED);
+                    settled[*language] = weight * UNMIXED;
+                }
+                _ => settled[*language] = weight,
+            }
+        }
+        let total: f32 = settled.iter().sum();
         for (probability, settled) in probabilities.iter_mut().zip(settled) {
             *probability = settled / total;
         }
     }
+    prefer_mixed(probabilities, english);
     Ok(())
 }
 
@@ -94,16 +156,16 @@ fn weighted(probabilities: &[f32], familiar: &[bool]) -> Vec<f32> {
 }
 
 /// Gives a phrase of English mixed into an Indian language to that language.
-/// `reads_english` marks the languages whose packs also write English.
-pub(super) fn prefer_mixed(probabilities: &mut [f32], english: usize, reads_english: &[bool]) {
+fn prefer_mixed(probabilities: &mut [f32], english: English) {
+    let Some(at) = english.at else { return };
     let mixed = (0..probabilities.len())
-        .filter(|&language| reads_english[language])
+        .filter(|&language| english.read_by[language])
         .max_by(|&a, &b| probabilities[a].total_cmp(&probabilities[b]));
     if let Some(mixed) = mixed
         && probabilities[mixed] >= MIXED
-        && probabilities[english] > probabilities[mixed]
+        && probabilities[at] > probabilities[mixed]
     {
-        probabilities.swap(english, mixed);
+        probabilities.swap(at, mixed);
     }
 }
 
@@ -310,30 +372,82 @@ mod tests {
         );
     }
 
+    const NO_ENGLISH: English = English {
+        at: None,
+        read_by: &[false; 3],
+    };
+    /// English, an Indian language, then another Indian language.
+    const INDIAN: English = English {
+        at: Some(0),
+        read_by: &[false, true, true],
+    };
+
+    /// The phrase's likeliest language, its probabilities, and who read it;
+    /// a reading is its confidence and whether it has native words.
+    fn settled(
+        english: English,
+        mut heard: [f32; 3],
+        readings: [Option<(f32, bool)>; 3],
+    ) -> (usize, [f32; 3], Vec<usize>) {
+        let mut read = Vec::new();
+        settle(&mut heard, &[false; 3], english, |language| {
+            read.push(language);
+            Ok::<_, ()>(
+                readings[language].map(|(confidence, native)| Reading { confidence, native }),
+            )
+        })
+        .unwrap();
+        (likeliest(&heard), heard, read)
+    }
+
     #[test]
     fn an_unsure_phrase_goes_to_the_language_that_reads_it_best() {
-        let settled = |heard: [f32; 3], readings: [Option<f32>; 3]| {
-            let mut heard = heard;
-            let mut read = Vec::new();
-            settle(&mut heard, &[false; 3], |language| {
-                read.push(language);
-                Ok::<_, ()>(readings[language])
-            })
-            .unwrap();
-            (likeliest(&heard), heard, read)
-        };
         // Sure enough: no pack reads it.
-        let (language, heard, read) = settled([0.1, 0.85, 0.05], [Some(0.0); 3]);
-        assert_eq!((language, heard, read), (1, [0.1, 0.85, 0.05], vec![]));
-        let (language, heard, read) = settled([0.3, 0.5, 0.2], [Some(-0.1), Some(-0.5), None]);
+        let sure = settled(NO_ENGLISH, [0.1, 0.85, 0.05], [Some((0.0, true)); 3]);
+        assert_eq!(sure, (1, [0.1, 0.85, 0.05], vec![]));
+        let (language, heard, read) = settled(
+            NO_ENGLISH,
+            [0.3, 0.5, 0.2],
+            [Some((-0.1, true)), Some((-0.5, true)), None],
+        );
         assert_eq!((language, read), (0, vec![1, 0, 2]));
         assert!(heard[0] > 0.9 && heard[2] == 0.0);
         // A noise, or a language none of them is, stays as unsure as it was.
-        for readings in [[None; 3], [Some(-0.4), Some(-0.8), None]] {
-            assert_eq!(settled([0.3, 0.5, 0.2], readings).1, [0.3, 0.5, 0.2]);
+        for readings in [[None; 3], [Some((-0.4, true)), Some((-0.8, true)), None]] {
+            let (_, heard, _) = settled(NO_ENGLISH, [0.3, 0.5, 0.2], readings);
+            assert_eq!(heard, [0.3, 0.5, 0.2]);
         }
-        let failed = settle(&mut [0.4, 0.3, 0.3], &[false; 3], |_| Err("no pack"));
+        let failed = settle(&mut [0.4, 0.3, 0.3], &[false; 3], NO_ENGLISH, |_| {
+            Err("no pack")
+        });
         assert_eq!(failed, Err("no pack"));
+    }
+
+    #[test]
+    fn english_is_told_from_an_indian_language_by_ear_and_by_its_letters() {
+        let english = Some((-0.3, false));
+        // The Indian pack reads English surer than the English one, and only
+        // writes its own letters for its own language.
+        let (heard_english, heard_indian) = ([0.55, 0.45, 0.0], [0.45, 0.55, 0.0]);
+        for heard in [heard_english, heard_indian] {
+            let letters = |native| settled(INDIAN, heard, [english, Some((-0.1, native)), None]).0;
+            assert_eq!((letters(false), letters(true)), (0, 1));
+        }
+        // An accent: words in Indian letters, but it sounds like English.
+        let accent = settled(
+            INDIAN,
+            [0.7, 0.05, 0.25],
+            [english, Some((-0.1, true)), None],
+        );
+        assert_eq!(accent.0, 0);
+        // Surely Indian by ear, and yet all in English letters.
+        let (language, _, read) = settled(INDIAN, [0.02, 0.95, 0.03], [Some((-0.1, false)); 3]);
+        assert_eq!((language, read), (0, vec![1]));
+        // Surely English, and surely English with Indian words in it.
+        let sure = settled(INDIAN, [0.9, 0.1, 0.0], [english; 3]);
+        assert!(sure.2.is_empty());
+        let native = [english, Some((-0.1, true)), Some((-0.9, true))];
+        assert_eq!(settled(INDIAN, [0.7, 0.3, 0.0], native).0, 1);
     }
 
     #[test]
@@ -355,14 +469,17 @@ mod tests {
 
     #[test]
     fn english_mixed_into_an_indian_language_goes_to_that_language() {
-        let reads_english = [false, true, false];
+        let english = English {
+            at: Some(0),
+            read_by: &[false, true, false],
+        };
         for (heard, given) in [
             ([0.6, 0.3, 0.1], [0.3, 0.6, 0.1]),
             ([0.8, 0.1, 0.1], [0.8, 0.1, 0.1]),
             ([0.2, 0.3, 0.5], [0.2, 0.3, 0.5]),
         ] {
             let mut heard: [f32; 3] = heard;
-            prefer_mixed(&mut heard, 0, &reads_english);
+            prefer_mixed(&mut heard, english);
             assert_eq!(heard, given);
         }
     }

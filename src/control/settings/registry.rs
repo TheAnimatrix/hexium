@@ -344,6 +344,11 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Bool,
         "Add names corrected in text Hex just pasted to Vocabulary, watching only that field for up to 5 minutes; on by default, nothing leaves this Mac (macOS)",
     ),
+    key(
+        "spoken_languages",
+        Kind::Json,
+        "The languages you speak, as codes or names with commas between them or a JSON list; with TinyASR or Indic-Transcribe-Flex on Auto, Hex listens only for these. Empty for any language",
+    ),
     read_only(
         "transcription_recents",
         Kind::Json,

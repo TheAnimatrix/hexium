@@ -4531,6 +4531,9 @@ fn tinyasr_goldens() {
     for dark in [true, false] {
         check_golden("mac-labs-tinyasr", dark, PANE_SIZE);
         check_golden("picker-tinyasr", dark, PANE_SIZE);
+        check_golden("languages", dark, PANE_SIZE);
+        check_golden("languages-any", dark, PANE_SIZE);
+        check_golden("languages-search", dark, PANE_SIZE);
     }
 }
 
